@@ -159,19 +159,29 @@ def _port_point(
     other_pt: tuple[float, float],
     px_str: str | None,
     py_str: str | None,
+    *,
+    dx_str: str | None = None,
+    dy_str: str | None = None,
+    flip_h: bool = False,
 ) -> tuple[float, float]:
     bx, by, bw, bh = box
     cx, cy = bx + bw / 2.0, by + bh / 2.0
+    dx_off = float(dx_str) if dx_str is not None else 0.0
+    dy_off = float(dy_str) if dy_str is not None else 0.0
     if px_str is not None and py_str is not None:
-        return (bx + float(px_str) * bw, by + float(py_str) * bh)
+        lx = float(px_str) * bw + dx_off
+        ly = float(py_str) * bh + dy_off
+        abs_x = (bx + (bw - lx)) if flip_h else (bx + lx)
+        return (abs_x, by + ly)
     ox, oy = other_pt
     dx, dy = ox - cx, oy - cy
     if py_str is not None and px_str is None:
-        py = by + float(py_str) * bh
+        py = by + float(py_str) * bh + dy_off
         px = (bx + bw) if dx >= 0 else bx
         return (px, py)
     if px_str is not None and py_str is None:
-        px = bx + float(px_str) * bw
+        lx = float(px_str) * bw + dx_off
+        px = (bx + (bw - lx)) if flip_h else (bx + lx)
         py = (by + bh) if dy >= 0 else by
         return (px, py)
     if abs(dx) >= abs(dy):
@@ -408,8 +418,26 @@ def _check_page_geometry(
         sc = (sbox[0] + sbox[2] / 2.0, sbox[1] + sbox[3] / 2.0)
         tc = (tbox[0] + tbox[2] / 2.0, tbox[1] + tbox[3] / 2.0)
 
-        p_start = _port_point(sbox, waypoints[0] if waypoints else tc, est.get("exitX"), est.get("exitY"))
-        p_end = _port_point(tbox, waypoints[-1] if waypoints else sc, est.get("entryX"), est.get("entryY"))
+        src_flip_h = style_map.get(src, {}).get("flipH") == "1"
+        tgt_flip_h = style_map.get(tgt, {}).get("flipH") == "1"
+        p_start = _port_point(
+            sbox,
+            waypoints[0] if waypoints else tc,
+            est.get("exitX"),
+            est.get("exitY"),
+            dx_str=est.get("exitDx"),
+            dy_str=est.get("exitDy"),
+            flip_h=src_flip_h,
+        )
+        p_end = _port_point(
+            tbox,
+            waypoints[-1] if waypoints else sc,
+            est.get("entryX"),
+            est.get("entryY"),
+            dx_str=est.get("entryDx"),
+            dy_str=est.get("entryDy"),
+            flip_h=tgt_flip_h,
+        )
 
         if waypoints:
             poly = [p_start] + waypoints + [p_end]

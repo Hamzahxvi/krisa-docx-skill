@@ -44,7 +44,7 @@ def export_drawio_to_pngs(
     *,
     cli_path: str | None = None,
     scale: int = 2,
-    border: int = 10,
+    border: int = 4,
 ) -> dict[str, Any]:
     """Export all <diagram> pages to PNG and write diagram_manifest.json."""
     drawio_path = Path(drawio_path)
@@ -86,11 +86,15 @@ def export_drawio_to_pngs(
             str(scale),
             "--border",
             str(border),
+            "--crop",
             "-o",
             str(png_path),
             str(drawio_path),
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if (proc.returncode != 0 or not png_path.is_file()) and "--crop" in cmd:
+            cmd = [c for c in cmd if c != "--crop"]
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if (proc.returncode != 0 or not png_path.is_file()) and idx == 0 and one_based:
             # Fallback for older draw.io Desktop (< v27.0.2) which used 0-based page indices
             one_based = False
@@ -123,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", required=True, help="Directory for exported PNGs and manifest.")
     parser.add_argument("--cli", help="Optional explicit path to draw.io CLI executable.")
     parser.add_argument("--scale", type=int, default=2, help="Export scale factor (default: 2).")
-    parser.add_argument("--border", type=int, default=10, help="Export border in px (default: 10).")
+    parser.add_argument("--border", type=int, default=4, help="Export border in px (default: 4).")
     parser.add_argument("--json", action="store_true", help="Emit JSON result.")
     args = parser.parse_args(argv)
 

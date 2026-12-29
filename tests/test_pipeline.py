@@ -548,3 +548,66 @@ def test_package_mode_outputs_exact_separate_brs_and_sds_tree(
         assert p.is_file(), f"Missing expected DRAWIO: {p}"
         qa = lint_drawio(p, mod_json, scope=scope)
         assert qa["passed"], f"{p.name} ({scope}): {qa['violations']}"
+
+
+def test_v111_terima_notifikasi_notch_and_tight_dfd_bounds(tmp_path: Path) -> None:
+    """v1.1.1 regression: Terima Notifikasi V-notch arrow attachment & tight DFD-TB-00 bounds."""
+    out_drawio = tmp_path / "v111_diagrams.drawio"
+    generate_drawio_from_json(SAMPLE_MODULE, out_drawio)
+    qa = lint_drawio(out_drawio, SAMPLE_MODULE)
+    assert qa["passed"], qa["violations"]
+
+    root = etree.parse(str(out_drawio)).getroot()
+
+    # 1. Verify outgoing right-side edge from Terima Notifikasi (flipH=1) uses exitDx=14.8 & exitPerimeter=0
+    pfd_diag = root.xpath(".//diagram[@id='PFD-TB-01']")[0]
+    recv_cells = [
+        c
+        for c in pfd_diag.xpath(".//mxCell[@vertex='1']")
+        if "ribbonSimple" in (c.get("style") or "") and "flipH=1" in (c.get("style") or "")
+    ]
+    assert len(recv_cells) >= 1, "Expected at least one Terima Notifikasi ribbon (flipH=1)"
+    recv_ids = {c.get("id") for c in recv_cells}
+    outgoing_from_recv = [
+        e for e in pfd_diag.xpath(".//mxCell[@edge='1']") if e.get("source") in recv_ids
+    ]
+    assert len(outgoing_from_recv) >= 1, "Expected outgoing edge from Terima Notifikasi"
+    for edge in outgoing_from_recv:
+        st = edge.get("style") or ""
+        assert "exitDx=14.8" in st, f"Missing exitDx=14.8 on Terima Notifikasi outgoing edge: {st}"
+        assert "exitPerimeter=0" in st, f"Missing exitPerimeter=0 on Terima Notifikasi outgoing edge: {st}"
+
+    # 2. Verify tight bottom bound on DFD-TB-00 (inner swimlane bottom margin <= 60px below lowest content)
+    dfd0 = root.xpath(".//diagram[@id='DFD-TB-00']")[0]
+    cells = {c.get("id"): c for c in dfd0.xpath(".//mxCell[@id]")}
+    boundary = next(
+        c for c in dfd0.xpath(".//mxCell[@vertex='1']") if "krisaDfdBoundary=1" in (c.get("style") or "")
+    )
+    b_geo = boundary.find("mxGeometry")
+    b_h = float(b_geo.get("height", "0"))
+    b_id = boundary.get("id")
+
+    lowest_local_bottom = 0.0
+    for c in dfd0.xpath(".//mxCell[@vertex='1']"):
+        if c.get("parent") == b_id:
+            g = c.find("mxGeometry")
+            if g is not None:
+                lowest_local_bottom = max(
+                    lowest_local_bottom,
+                    float(g.get("y", "0")) + float(g.get("height", "0")),
+                )
+    # Also consider external entities aligned beside the boundary
+    outer_id = boundary.get("parent")
+    b_y = float(b_geo.get("y", "0"))
+    for c in dfd0.xpath(".//mxCell[@vertex='1']"):
+        if c.get("parent") == outer_id and c.get("id") != b_id:
+            g = c.find("mxGeometry")
+            if g is not None:
+                rel_bottom = float(g.get("y", "0")) + float(g.get("height", "0")) - b_y
+                lowest_local_bottom = max(lowest_local_bottom, rel_bottom)
+
+    bottom_margin = b_h - lowest_local_bottom
+    assert 10.0 <= bottom_margin <= 60.0, (
+        f"Expected tight DFD-TB-00 bottom margin in [10, 60]px, got {bottom_margin:.1f}px"
+    )
+

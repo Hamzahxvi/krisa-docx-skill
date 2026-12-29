@@ -218,9 +218,9 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
         l2_groups[pfd_grp]["children"].append(act)
 
     bw = 120
-    side_offset = 60
-    col_w = bw + side_offset + 80  # 260px
-    v_gap = 28
+    side_offset = 48
+    col_w = bw + side_offset + 52  # 220px
+    v_gap = 22
 
     l1_h = _dynamic_box_height(f"{bf_id}\n{bf_name}", bw, 50, font_size=9)
     l2_heights = [
@@ -229,19 +229,22 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
     ]
     max_l2_h = max(l2_heights, default=50)
 
-    max_col_bottom = 0
+    pad = 24
+    l2_y = pad + l1_h + 40
+    max_col_bottom = l2_y + max_l2_h
     for grp in l2_groups.values():
-        y_cur = 40 + l1_h + 50 + max_l2_h + 32
-        for act in grp["children"]:
+        y_cur = l2_y + max_l2_h + 24
+        for c_i, act in enumerate(grp["children"]):
             ah = _dynamic_box_height(f"{act['rujukan_aktiviti']}\n{act['nama_aktiviti']}", bw, 50, font_size=9)
-            y_cur += ah + v_gap
+            y_cur += ah + (v_gap if c_i + 1 < len(grp["children"]) else 0)
         max_col_bottom = max(max_col_bottom, y_cur)
 
     num_l2 = max(1, len(l2_groups))
-    frame_w = max(720, num_l2 * col_w + 120)
-    frame_h = max(440, max_col_bottom + 40)
-    canvas_w = frame_w + 80
-    canvas_h = frame_h + 80
+    content_w = (num_l2 - 1) * col_w + bw + side_offset
+    frame_w = content_w + pad * 2
+    frame_h = max_col_bottom + pad
+    canvas_w = frame_w + 32
+    canvas_h = frame_h + 32
 
     cb = _CellBuilder(
         diagram_id=bf_id,
@@ -251,7 +254,7 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
     )
 
     frame_style = "rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
-    frame_id = cb.add_vertex("", frame_style, 40, 40, frame_w, frame_h)
+    frame_id = cb.add_vertex("", frame_style, 16, 16, frame_w, frame_h)
 
     box_style = (
         "rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
@@ -268,15 +271,14 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
         "endArrow=none;strokeColor=#000000;strokeWidth=1;"
     )
 
-    l2_y = 40 + l1_h + 50
-    start_x = (frame_w - num_l2 * col_w) // 2 + 20
+    start_x = pad
     l2_xs = [start_x + i * col_w for i in range(num_l2)]
     root_x = (l2_xs[0] + l2_xs[-1]) // 2
     root_cid = cb.add_vertex(
         f"<b>{html.escape(bf_id)}</b><br>{html.escape(bf_name)}",
         box_style,
         root_x,
-        40,
+        pad,
         bw,
         l1_h,
         parent=frame_id,
@@ -296,7 +298,7 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
         )
         cb.add_edge(root_cid, l2_cid, style=l1_l2_edge, parent=frame_id)
 
-        cy = l2_y + max_l2_h + 32
+        cy = l2_y + max_l2_h + 24
         for act in grp["children"]:
             ah = _dynamic_box_height(f"{act['rujukan_aktiviti']}\n{act['nama_aktiviti']}", bw, 50, font_size=9)
             l3_cid = cb.add_vertex(
@@ -330,15 +332,17 @@ def _build_pfd_swimlane_pages(brs_section: dict[str, Any]) -> list[etree._Elemen
             if a["aktor"] not in actors:
                 actors.append(a["aktor"])
 
-        # Precompute horizontal x positions with >= 70px gaps and aligned Send/Receive ribbons
-        h_gap = 75
-        cur_x = 80
+        # Precompute compact horizontal x positions (~52px gaps) and aligned Send/Receive ribbons
+        h_gap = 52
+        cur_x = 76
         start_x = cur_x
-        cur_x += 25 + h_gap  # 180
+        cur_x += 25 + h_gap
 
         placements: list[dict[str, Any]] = []
+        tallest_node_h = 44
         for idx, act in enumerate(acts):
             ah = _dynamic_box_height(f"{act['rujukan_aktiviti']}\n{act['nama_aktiviti']}", 120, 44, font_size=9)
+            tallest_node_h = max(tallest_node_h, ah)
             item: dict[str, Any] = {"act": act, "x": cur_x, "w": 120, "h": ah, "ribbon_x": None}
             cur_x += 120 + h_gap
             if idx + 1 < len(acts) and acts[idx + 1]["aktor"] != act["aktor"]:
@@ -347,11 +351,12 @@ def _build_pfd_swimlane_pages(brs_section: dict[str, Any]) -> list[etree._Elemen
             placements.append(item)
 
         end_x = cur_x
-        lane_w = max(920, end_x + 30 + 60)
-        lane_h = 180
+        lane_w = end_x + 30 + 36
+        lane_h = max(116, tallest_node_h + 52)
         total_h = 20 + len(actors) * lane_h
-        canvas_w = lane_w + 80
-        canvas_h = total_h + 80
+        pad_outer = 18
+        canvas_w = lane_w + pad_outer * 2
+        canvas_h = total_h + pad_outer * 2
 
         cb = _CellBuilder(
             diagram_id=pfd_id,
@@ -362,19 +367,21 @@ def _build_pfd_swimlane_pages(brs_section: dict[str, Any]) -> list[etree._Elemen
 
         outer_style = (
             "swimlane;html=1;childLayout=stackLayout;horizontal=1;startSize=20;"
+            "collapsible=0;foldable=0;"
             "fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;fontStyle=1;"
         )
         outer_id = cb.add_vertex(
             f"<b>{html.escape(pfd_id)}</b> {html.escape(proc_name)}",
             outer_style,
-            40,
-            40,
+            pad_outer,
+            pad_outer,
             lane_w,
             total_h,
         )
 
         lane_style = (
             "swimlane;html=1;startSize=52;horizontal=0;fontStyle=0;"
+            "collapsible=0;foldable=0;"
             "fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=10;"
         )
         lane_ids: dict[str, str] = {}
@@ -407,14 +414,24 @@ def _build_pfd_swimlane_pages(brs_section: dict[str, Any]) -> list[etree._Elemen
             "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
             "exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;"
         )
-        vert_edge = (
+        # Exact V-notch right-side exit on Terima Notifikasi (flipH=1 mirrors exitDx=14.8 onto inner right notch tip)
+        recv_notch_exit_edge = (
             "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
-            "exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;"
+            "exitX=0;exitY=0;exitDx=14.8;exitDy=20;exitPerimeter=0;"
+            "entryX=0;entryY=0.5;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;"
+        )
+        # Flat-body vertical drop from Hantar (abs_x=bx+50) -> Terima (flipH=1: 120-70 = abs_x=bx+50)
+        ribbon_handoff_edge = (
+            "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
+            "exitX=0;exitY=0;exitDx=50;exitDy=40;exitPerimeter=0;"
+            "entryX=0;entryY=0;entryDx=70;entryDy=0;entryPerimeter=0;"
+            "endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;"
         )
 
         mid_y = lane_h // 2
         first_lane = lane_ids[acts[0]["aktor"]]
         prev_cid = cb.add_vertex("", start_style, start_x, mid_y - 12, 25, 25, parent=first_lane)
+        prev_is_recv_ribbon = False
 
         for idx, item in enumerate(placements):
             act = item["act"]
@@ -429,8 +446,14 @@ def _build_pfd_swimlane_pages(brs_section: dict[str, Any]) -> list[etree._Elemen
                 ah,
                 parent=lane,
             )
-            cb.add_edge(prev_cid, act_cid, style=horiz_edge, parent=outer_id)
+            cb.add_edge(
+                prev_cid,
+                act_cid,
+                style=recv_notch_exit_edge if prev_is_recv_ribbon else horiz_edge,
+                parent=outer_id,
+            )
             prev_cid = act_cid
+            prev_is_recv_ribbon = False
 
             if item["ribbon_x"] is not None:
                 rx = item["ribbon_x"]
@@ -455,13 +478,18 @@ def _build_pfd_swimlane_pages(brs_section: dict[str, Any]) -> list[etree._Elemen
                     40,
                     parent=next_lane,
                 )
-                # Straight vertical drop between exact same x column
-                cb.add_edge(send_cid, recv_cid, style=vert_edge, parent=outer_id)
+                cb.add_edge(send_cid, recv_cid, style=ribbon_handoff_edge, parent=outer_id)
                 prev_cid = recv_cid
+                prev_is_recv_ribbon = True
 
         last_lane = lane_ids[acts[-1]["aktor"]]
         end_cid = cb.add_vertex("", end_style, end_x, mid_y - 15, 30, 30, parent=last_lane)
-        cb.add_edge(prev_cid, end_cid, style=horiz_edge, parent=outer_id)
+        cb.add_edge(
+            prev_cid,
+            end_cid,
+            style=recv_notch_exit_edge if prev_is_recv_ribbon else horiz_edge,
+            parent=outer_id,
+        )
 
         pages.append(cb.diagram)
     return pages
@@ -476,9 +504,9 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
     groups = section["groups"]
 
     bw = 140
-    side_offset = 70
-    col_w = bw + side_offset + 80  # 290px
-    v_gap = 28
+    side_offset = 56
+    col_w = bw + side_offset + 56  # 252px
+    v_gap = 22
 
     l1_h = _dynamic_box_height(f"{root_sf_id}\n{root_name}", bw, 70, font_size=11)
     l2_heights = [
@@ -487,19 +515,22 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
     ]
     max_l2_h = max(l2_heights, default=70)
 
-    max_col_bottom = 0
+    pad = 24
+    l2_y = pad + l1_h + 40
+    max_col_bottom = l2_y + max_l2_h
     for grp in groups:
-        y_cur = 40 + l1_h + 50 + max_l2_h + 32
-        for row in grp["rows"]:
+        y_cur = l2_y + max_l2_h + 24
+        for r_i, row in enumerate(grp["rows"]):
             rh = _dynamic_box_height(f"{row['sf_id']}\n{row['nama_transaksi']}", bw, 70, font_size=11)
-            y_cur += rh + v_gap
+            y_cur += rh + (v_gap if r_i + 1 < len(grp["rows"]) else 0)
         max_col_bottom = max(max_col_bottom, y_cur)
 
     num_l2 = max(1, len(groups))
-    frame_w = max(840, num_l2 * col_w + 140)
-    frame_h = max(520, max_col_bottom + 40)
-    canvas_w = frame_w + 80
-    canvas_h = frame_h + 80
+    content_w = (num_l2 - 1) * col_w + bw + side_offset
+    frame_w = content_w + pad * 2
+    frame_h = max_col_bottom + pad
+    canvas_w = frame_w + 32
+    canvas_h = frame_h + 32
 
     cb = _CellBuilder(
         diagram_id=root_sf_id,
@@ -509,7 +540,7 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
     )
 
     frame_style = "rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
-    frame_id = cb.add_vertex("", frame_style, 40, 40, frame_w, frame_h)
+    frame_id = cb.add_vertex("", frame_style, 16, 16, frame_w, frame_h)
 
     node_style = (
         "rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
@@ -526,15 +557,14 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
         "endArrow=none;strokeColor=#000000;strokeWidth=1;"
     )
 
-    l2_y = 40 + l1_h + 50
-    start_x = (frame_w - num_l2 * col_w) // 2 + 20
+    start_x = pad
     l2_xs = [start_x + i * col_w for i in range(num_l2)]
     root_x = (l2_xs[0] + l2_xs[-1]) // 2
     root_cid = cb.add_vertex(
         f"<b>{html.escape(root_sf_id)}</b><br>{html.escape(root_name)}",
         node_style,
         root_x,
-        40,
+        pad,
         bw,
         l1_h,
         parent=frame_id,
@@ -554,7 +584,7 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
         )
         cb.add_edge(root_cid, grp_cid, style=l1_l2_edge, parent=frame_id)
 
-        ly = l2_y + max_l2_h + 32
+        ly = l2_y + max_l2_h + 24
         for row in grp["rows"]:
             rh = _dynamic_box_height(f"{row['sf_id']}\n{row['nama_transaksi']}", bw, 70, font_size=11)
             leaf_cid = cb.add_vertex(
@@ -598,45 +628,83 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
 
     has_right_ext = any(fl["destinasi"]["type"] == "external_entity" for fl in flows)
     has_ds = len(ds_counts) > 0
+    has_bypass = has_right_ext and has_ds
 
-    # Wide corridor geometry (all relative to outer_frame at (40, 40))
-    left_ext_x = 40
+    # Dynamically size left & right corridors from longest edge label in each corridor (no giant empty voids)
+    left_labels = [
+        fl["nama_aliran"]
+        for fl in flows
+        if fl["sumber"]["type"] == "external_entity"
+    ]
+    right_labels = [
+        fl["nama_aliran"]
+        for fl in flows
+        if fl["sumber"]["type"] != "external_entity"
+    ]
+    num_left_edges = len(left_labels)
+    num_right_edges = len(right_labels)
+    max_left_lbl_px = min(200, max((len(s) * 6.5 for s in left_labels), default=110))
+    max_right_lbl_px = min(200, max((len(s) * 6.5 for s in right_labels), default=110))
+
+    left_corridor = int(max(165, min(280, max_left_lbl_px + 42 + num_left_edges * 22)))
+    right_corridor = int(
+        max(
+            205,
+            min(
+                360,
+                max_right_lbl_px + (96 if has_bypass else 76) + num_right_edges * 22,
+            ),
+        )
+    )
+
+    outer_pad = 22
+    left_ext_x = outer_pad
     ext_w, ext_h = 170, 76
-    boundary_x = 260
-    boundary_y = 40
+    boundary_x = left_ext_x + ext_w + 36
+    boundary_y = outer_pad
 
-    left_corridor = 340  # >= 300px
     proc_local_x = left_corridor
     proc_w, proc_h = 200, 90
-    right_corridor = 400  # >= 300px with generous label runway
     ds_w, ds_h = 200, 40
 
     if has_ds:
         ds_local_x = proc_local_x + proc_w + right_corridor
-        boundary_w = ds_local_x + ds_w + 40
+        boundary_w = ds_local_x + ds_w + 24
     else:
         ds_local_x = proc_local_x + proc_w + right_corridor
         boundary_w = proc_local_x + proc_w + right_corridor
 
-    right_ext_x = boundary_x + boundary_w + 60  # >= 60px gap outside boundary
-    frame_w = (right_ext_x + ext_w + 40) if has_right_ext else (boundary_x + boundary_w + 40)
+    right_ext_x = boundary_x + boundary_w + (54 if has_bypass else 36)
+    frame_w = (right_ext_x + ext_w + outer_pad) if has_right_ext else (boundary_x + boundary_w + outer_pad)
 
-    # Vertical spacing: processes >= 140px, ellipses/stores >= 115px
+    # Tight vertical pitch: processes ~120px, external entities ~98px, stacked Data Stores ~68px
+    proc_pitch = 120
+    ext_pitch = 98
+    ds_pitch = 68
+
     num_procs = max(1, len(proc_map))
     num_left_ext = sum(1 for fl in flows if fl["sumber"]["type"] == "external_entity")
     num_right_ext = sum(1 for fl in flows if fl["destinasi"]["type"] == "external_entity")
     num_ds_inst = sum(ds_counts.values())
+    num_bypass = sum(1 for fl in flows if fl["destinasi"]["type"] == "external_entity" and has_ds)
 
-    max_content_h = max(
-        80 + num_procs * 150,
-        80 + max(num_left_ext, num_right_ext, 1) * 125,
-        80 + max(num_ds_inst, 1) * 115,
-        420,
+    proc_top = 23 + 28  # header + 28px
+    ext_top = boundary_y + proc_top
+    ds_top = 23 + 28
+
+    lowest_proc_local = proc_top + (num_procs - 1) * proc_pitch + proc_h
+    lowest_ds_local = (ds_top + (num_ds_inst - 1) * ds_pitch + ds_h) if num_ds_inst > 0 else 0
+    lowest_ext_local = (
+        proc_top + (max(num_left_ext, num_right_ext) - 1) * ext_pitch + ext_h
+        if max(num_left_ext, num_right_ext) > 0
+        else 0
     )
-    boundary_h = max_content_h + 60
-    frame_h = boundary_y + boundary_h + 40
-    canvas_w = frame_w + 80
-    canvas_h = frame_h + 80
+    bypass_extra = (36 + num_bypass * 22) if num_bypass > 0 else 0
+    boundary_h = max(lowest_proc_local, lowest_ds_local, lowest_ext_local) + bypass_extra + 28
+
+    frame_h = boundary_y + boundary_h + outer_pad
+    canvas_w = frame_w + 32
+    canvas_h = frame_h + 32
 
     cb = _CellBuilder(
         diagram_id=dfd_id,
@@ -646,10 +714,10 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
     )
 
     outer_frame_style = "rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
-    outer_frame_id = cb.add_vertex("", outer_frame_style, 40, 40, frame_w, frame_h)
+    outer_frame_id = cb.add_vertex("", outer_frame_style, 16, 16, frame_w, frame_h)
 
     boundary_style = (
-        "shape=swimlane;startSize=23;fillColor=#FFFFFF;strokeColor=#000000;"
+        "shape=swimlane;startSize=23;collapsible=0;foldable=0;fillColor=#FFFFFF;strokeColor=#000000;"
         "strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontStyle=1;html=1;"
         "krisaDfdBoundary=1;"
     )
@@ -664,7 +732,7 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
     )
 
     proc_style = (
-        "shape=swimlane;startSize=23;fillColor=#FFFFFF;strokeColor=#000000;"
+        "shape=swimlane;startSize=23;collapsible=0;foldable=0;fillColor=#FFFFFF;strokeColor=#000000;"
         "strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;krisaNodeType=process;"
     )
     proc_body_style = (
@@ -684,12 +752,11 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
         "fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;"
     )
 
-    # Track frame-relative geometry (x, y, w, h) for deterministic channel routing
     node_rect: dict[str, tuple[int, int, int, int]] = {}
     proc_cells: dict[str, str] = {}
 
     for idx, (pkey, ep) in enumerate(proc_map.items()):
-        py = 70 + idx * 150
+        py = proc_top + idx * proc_pitch
         pid = cb.add_vertex(
             f"<b>{html.escape(ep['id'])}</b>",
             proc_style,
@@ -705,9 +772,9 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
 
     ext_seen: Counter[str] = Counter()
     ds_seen: Counter[str] = Counter()
-    left_ext_y = 85
-    right_ext_y = 85
-    ds_y = 85
+    left_ext_y = ext_top
+    right_ext_y = ext_top
+    ds_y = ds_top
 
     def _create_ext_cell(ep: dict[str, str], *, on_right: bool) -> str:
         nonlocal left_ext_y, right_ext_y
@@ -717,11 +784,11 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
         if on_right:
             ex = right_ext_x
             ey = right_ext_y
-            right_ext_y += 125
+            right_ext_y += ext_pitch
         else:
             ex = left_ext_x
             ey = left_ext_y
-            left_ext_y += 125
+            left_ext_y += ext_pitch
 
         cid = cb.add_vertex(
             html.escape(actor_name),
@@ -743,7 +810,7 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
         ds_seen[ds_id] += 1
         occ = ds_seen[ds_id]
         dy = ds_y
-        ds_y += 115
+        ds_y += ds_pitch
 
         grp_id = cb.add_vertex(
             "",
@@ -850,7 +917,7 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
             if dst_y_est > src_y_est + 4.0:
                 downward_by_proc[rf["src_cid"]].append((ey, rf["idx"]))
 
-    nested_base_x = boundary_x + proc_local_x + proc_w + 90
+    nested_base_x = boundary_x + proc_local_x + proc_w + (64 if has_bypass else 28)
     nested_cursor = 0
     for _pcid, items in downward_by_proc.items():
         if len(items) >= 2:
@@ -917,7 +984,7 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
             f"exitX={exit_x};exitY={exit_y_f:.2f};entryX={entry_x};entryY={entry_y_f:.2f};"
             f"endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;"
             f"fontFamily=Helvetica;fontSize=11;"
-            f"labelBackgroundColor=default;whiteSpace=wrap;labelWidth=220;"
+            f"labelBackgroundColor=default;whiteSpace=wrap;labelWidth=200;"
         )
         if use_offset_label:
             eid = cb.add_edge(
@@ -951,19 +1018,21 @@ def _build_usecase_page(section: dict[str, Any], meta: dict[str, Any]) -> etree.
     mod_code = meta.get("module_code", "TB")
     mod_name = meta.get("module_name", "Sistem Aplikasi")
 
-    uc_step_y = 150
+    uc_step_y = 116
     uc_h = 70
     uc_w = 210
-    boundary_x, boundary_y = 260, 64
-    boundary_w = 460
-    boundary_h = max(380, 60 + len(use_cases) * uc_step_y + 40)
+    pad_outer = 24
+    boundary_x, boundary_y = 180, 56
+    boundary_w = 340
+    boundary_h = 34 + (len(use_cases) - 1) * uc_step_y + uc_h + 34
 
-    art_x = boundary_x + boundary_w + 130  # >= 120px clearance
+    art_x = boundary_x + boundary_w + 90
     art_w, art_h = 180, 60
-    frame_w = art_x + art_w + 40
-    frame_h = boundary_y + boundary_h + 40
-    canvas_w = frame_w + 80
-    canvas_h = frame_h + 80
+    has_artifacts = any(uc.get("artifacts") for uc in use_cases)
+    frame_w = (art_x + art_w + pad_outer) if has_artifacts else (boundary_x + boundary_w + pad_outer)
+    frame_h = boundary_y + boundary_h + pad_outer
+    canvas_w = frame_w + 32
+    canvas_h = frame_h + 32
 
     cb = _CellBuilder(
         diagram_id="UC_DIAGRAM",
@@ -973,19 +1042,19 @@ def _build_usecase_page(section: dict[str, Any], meta: dict[str, Any]) -> etree.
     )
 
     outer_frame_style = "rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
-    outer_id = cb.add_vertex("", outer_frame_style, 40, 40, frame_w, frame_h)
+    outer_id = cb.add_vertex("", outer_frame_style, 16, 16, frame_w, frame_h)
     cb.add_vertex(
         f"<b>UC-{html.escape(mod_code)} {html.escape(mod_name)}</b>",
         "text;html=1;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=13;fontStyle=1;strokeColor=none;fillColor=none;",
-        24,
-        16,
-        420,
+        20,
+        14,
+        360,
         28,
         parent=outer_id,
     )
 
     boundary_style = (
-        "swimlane;startSize=0;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#000000;"
+        "swimlane;startSize=0;collapsible=0;foldable=0;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#000000;"
         "fontFamily=Helvetica;fontSize=12;fontStyle=1;html=1;"
     )
     boundary_id = cb.add_vertex("", boundary_style, boundary_x, boundary_y, boundary_w, boundary_h, parent=outer_id)
@@ -1010,12 +1079,12 @@ def _build_usecase_page(section: dict[str, Any], meta: dict[str, Any]) -> etree.
     uc_cells: dict[str, str] = {}
 
     for idx, uc in enumerate(use_cases):
-        uy_local = 55 + idx * uc_step_y
+        uy_local = 34 + idx * uc_step_y
         uy_frame = boundary_y + uy_local
         uc_cid = cb.add_vertex(
             f"<b>{html.escape(uc['rujukan'])}</b><br>{html.escape(uc['fungsi'])}",
             uc_style,
-            125,
+            65,
             uy_local,
             uc_w,
             uc_h,
@@ -1025,9 +1094,8 @@ def _build_usecase_page(section: dict[str, Any], meta: dict[str, Any]) -> etree.
 
         actor_name = uc["aktor"]
         if actor_name not in actor_cells:
-            # Vertically align actor with its primary use case
             actor_cells[actor_name] = cb.add_vertex(
-                html.escape(actor_name), actor_style, 80, uy_frame, 40, 70, parent=outer_id
+                html.escape(actor_name), actor_style, 56, uy_frame, 40, 70, parent=outer_id
             )
         cb.add_edge(actor_cells[actor_name], uc_cid, style=assoc_edge, parent=outer_id)
 
