@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://krisa-docx-skill.local/schemas/sds_dfd.schema.json",
+  "title": "SDS Definisi Aliran Data (DFD)",
+  "description": "Schema for KRISA SDS Data Flow Definition (exact 12-column grid with Sumber/Destinasi tickmarks and ID/Nama).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["diagrams"],
+  "properties": {
+    "section_heading": {
+      "type": "string",
+      "minLength": 1,
+      "default": "Definisi Aliran Data"
+    },
+    "intro": { "type": "string" },
+    "diagrams": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dfd_id", "dfd_name", "dfd_level", "flows"],
+        "properties": {
+          "dfd_id": {
+            "type": "string",
+            "minLength": 3,
+            "description": "DFD identifier (e.g., DFD-TB-00 or DFD-TB-01)."
+          },
+          "dfd_name": { "type": "string", "minLength": 1 },
+          "dfd_level": {
+            "type": "string",
+            "enum": ["Aras 0", "Aras 1", "Aras 2"]
+          },
+          "diagram_path": { "type": "string" },
+          "flows": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["nama_aliran", "sumber", "destinasi", "atribut", "crud"],
+              "properties": {
+                "nama_aliran": { "type": "string", "minLength": 1 },
+                "sumber": { "$ref": "#/$defs/endpoint" },
+                "destinasi": { "$ref": "#/$defs/endpoint" },
+                "atribut": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string", "minLength": 1 }
+                },
+                "crud": {
+                  "type": "string",
+                  "enum": ["C", "R", "U", "D", "C/R", "R/U", "C/U", "C/R/U", "R/U/D", "CRUD", "-"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "name"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["external_entity", "system_function", "data_store"]
+        },
+        "id": { "type": "string" },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

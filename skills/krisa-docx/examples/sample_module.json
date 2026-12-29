@@ -1,0 +1,608 @@
+{
+  "module_meta": {
+    "module_id": "M01",
+    "module_code": "TB",
+    "module_name": "Pengurusan Tempahan Bilik",
+    "version": "1.0",
+    "tarikh_dokumen": "2026-12-29",
+    "disediakan_oleh": "Pasukan Analis Sistem (Sampel Terbuka)",
+    "senarai_edaran": "Pasukan Projek & Pemilik Modul"
+  },
+  "front_matter": {
+    "kawalan_dokumen": [
+      {
+        "no_versi": "1.0",
+        "tarikh": "2026-12-29",
+        "ringkasan_pindaan": "Terbitan rasmi pertama Spesifikasi Keperluan Bisnes Modul Pengurusan Tempahan Bilik.",
+        "penyedia": "Pasukan Analis Bisnes"
+      }
+    ],
+    "rekod_pengemaskinian": [
+      {
+        "versi": "1.0",
+        "tarikh": "2026-12-29",
+        "dikemas_kini_oleh": "Pasukan Analis Sistem",
+        "ringkasan_pindaan": "Penyediaan dokumen awal Spesifikasi Reka Bentuk Sistem bagi Modul Pengurusan Tempahan Bilik.",
+        "senarai_edaran": "Pasukan Projek & Pemilik Modul"
+      }
+    ],
+    "definisi_akronim": [
+      {
+        "akronim": "KRISA",
+        "keterangan": "Kejuruteraan Sistem Aplikasi Sektor Awam."
+      },
+      {
+        "akronim": "BRS",
+        "keterangan": "Business Requirement Specification (Spesifikasi Keperluan Bisnes)."
+      },
+      {
+        "akronim": "SDS",
+        "keterangan": "System Design Specification (Spesifikasi Reka Bentuk Sistem)."
+      }
+    ],
+    "sumber_rujukan": [
+      "Panduan Kejuruteraan Sistem Aplikasi Sektor Awam (KRISA).",
+      "Garis Panduan Pengurusan Kemudahan Bilik Mesyuarat Sektor Awam.",
+      "Standard Reka Bentuk Antara Muka dan Kebolehcapaian Portal Agensi."
+    ],
+    "penghargaan": [
+      {
+        "nama": "Ahmad Firdaus bin Razak",
+        "jawatan": "Ketua Analis Bisnes",
+        "agensi": "Unit Pembangunan Aplikasi Sampel"
+      },
+      {
+        "nama": "Nurul Ain binti Hassan",
+        "jawatan": "Analis Sistem Kanan",
+        "agensi": "Unit Pembangunan Aplikasi Sampel"
+      }
+    ],
+    "senarai_pengguna": [
+      {
+        "pengguna": "Pemohon",
+        "tanggungjawab": "Menyemak ketersediaan bilik mesyuarat dan menghantar permohonan tempahan."
+      },
+      {
+        "pengguna": "Pegawai Penyelaras Bilik",
+        "tanggungjawab": "Menyemak permohonan tempahan dan merekodkan keputusan kelulusan atau penolakan."
+      }
+    ]
+  },
+  "brs_activity": {
+    "section_heading": "Definisi Aktiviti Fungsi Bisnes",
+    "bf_id": "BF-TB-01",
+    "bf_name": "Pengurusan Tempahan Bilik Mesyuarat",
+    "intro": "Fungsi bisnes BF-TB-01 merangkumi proses semakan ketersediaan bilik, penghantaran permohonan tempahan, dan kelulusan oleh pegawai penyelaras.",
+    "activities": [
+      {
+        "rujukan_fungsi": "PFD-TB-01",
+        "nama_fungsi": "Pengurusan Tempahan Bilik Mesyuarat",
+        "rujukan_aktiviti": "PFD-TB-01-01",
+        "nama_aktiviti": "Hantar Permohonan Tempahan Bilik",
+        "keterangan_aktiviti": "Pemohon menyemak ketersediaan bilik mesyuarat berdasarkan tarikh dan masa, kemudian menghantar permohonan tempahan baharu.",
+        "aktor": "Pemohon",
+        "tanggungjawab": "Memastikan maklumat mesyuarat tepat dan tiada pertindihan slot masa sebelum penghantaran.",
+        "kekerapan": "50",
+        "unit_kekerapan": "Hari",
+        "aktiviti_sebelum": "PFD-TB-00-01\nLog Masuk Sistem",
+        "aktiviti_selepas": "PFD-TB-01-02\nLulus atau Tolak Tempahan\natau\nPFD-TB-01-03\nBatal Permohonan Tempahan",
+        "kaedah_operasi": "Pemohon memilih bilik, tarikh, masa mula, dan masa tamat.\nSistem menyemak pertindihan jadual secara masa nyata.\nPemohon mengisi tajuk mesyuarat dan menekan butang Hantar.",
+        "peraturan_bisnes": "Tarikh tempahan tidak boleh kurang daripada tarikh semasa.\nMasa tamat mesti melebihi masa mula dan berada dalam waktu pejabat (08:00 - 17:00).",
+        "penggunaan_maklumat": [
+          {
+            "entiti": "Maklumat Bilik Mesyuarat",
+            "crud": "R",
+            "medan": ["id", "kod_bilik", "nama_bilik", "kapasiti", "status_aktif"]
+          },
+          {
+            "entiti": "Maklumat Tempahan Bilik",
+            "crud": "CR",
+            "medan": ["id", "id_bilik", "tajuk_mesyuarat", "tarikh_tempahan", "masa_mula", "masa_tamat", "status_tempahan"]
+          }
+        ],
+        "polisi_dasar": "Garis Panduan Penggunaan Kemudahan Bilik Mesyuarat Sektor Awam.",
+        "kaedah_alternatif": "Borang manual sekiranya sistem mengalami gangguan terancang.",
+        "ciri_kualiti": "Masa tindak balas semakan ketersediaan kurang daripada 2 saat.",
+        "catatan_tambahan": "Notifikasi e-mel automatik dihantar kepada pegawai penyelaras selepas penghantaran."
+      },
+      {
+        "rujukan_fungsi": "PFD-TB-01",
+        "nama_fungsi": "Pengurusan Tempahan Bilik Mesyuarat",
+        "rujukan_aktiviti": "PFD-TB-01-02",
+        "nama_aktiviti": "Lulus atau Tolak Tempahan",
+        "keterangan_aktiviti": "Pegawai penyelaras menyemak permohonan berstatus MENUNGGU dan merekodkan keputusan kelulusan atau penolakan.",
+        "aktor": "Pegawai Penyelaras Bilik",
+        "tanggungjawab": "Memberi keputusan kelulusan dalam tempoh 1 hari bekerja.",
+        "kekerapan": "50",
+        "unit_kekerapan": "Hari",
+        "aktiviti_sebelum": "PFD-TB-01-01\nHantar Permohonan Tempahan Bilik",
+        "aktiviti_selepas": "PFD-TB-01-04\nPenghantaran Notifikasi Keputusan",
+        "kaedah_operasi": "Pegawai penyelaras membuka senarai permohonan menunggu.\nPegawai memilih keputusan Diluluskan atau Ditolak serta memasukkan catatan.\nSistem mengemas kini status dan memaklumkan pemohon.",
+        "peraturan_bisnes": "Catatan pelulus adalah mandatori bagi permohonan yang ditolak.\nPermohonan yang telah diluluskan tidak boleh ditindih oleh permohonan lain.",
+        "penggunaan_maklumat": [
+          {
+            "entiti": "Maklumat Tempahan Bilik",
+            "crud": "RU",
+            "medan": ["id", "status_tempahan", "catatan_pelulus"]
+          }
+        ],
+        "polisi_dasar": "Piagam Pelanggan Pengurusan Kemudahan Agensi (kelulusan dalam 24 jam).",
+        "kaedah_alternatif": "Kelulusan melalui e-mel rasmi oleh Ketua Unit Pentadbiran.",
+        "ciri_kualiti": "Jejak audit merekodkan ID pelulus dan cap masa keputusan.",
+        "catatan_tambahan": "Tiada."
+      }
+    ]
+  },
+  "sds_actor_mapping": {
+    "section_heading": "Pemadanan Aktor Dengan Fungsi Sistem",
+    "root_sf_id": "SF-TB",
+    "root_name": "Pengurusan Tempahan Bilik",
+    "intro": "Jadual berikut memadankan aktor sistem dengan fungsi dan transaksi di bawah SF-TB bagi Modul Pengurusan Tempahan Bilik.",
+    "caption": "Pemadanan Aktor Dengan Fungsi Sistem Pengurusan Tempahan Bilik",
+    "groups": [
+      {
+        "group_sf_id": "SF-TB-01",
+        "group_title": "Submodul Permohonan Tempahan",
+        "rows": [
+          {
+            "sf_id": "SF-TB-01-01",
+            "nama_transaksi": "Semak Ketersediaan Bilik",
+            "aktor_sistem": "Pemohon"
+          },
+          {
+            "sf_id": "SF-TB-01-02",
+            "nama_transaksi": "Daftar Permohonan Tempahan",
+            "aktor_sistem": "Pemohon"
+          }
+        ]
+      },
+      {
+        "group_sf_id": "SF-TB-02",
+        "group_title": "Submodul Kelulusan Tempahan",
+        "rows": [
+          {
+            "sf_id": "SF-TB-02-01",
+            "nama_transaksi": "Proses Kelulusan Tempahan",
+            "aktor_sistem": "Pegawai Penyelaras Bilik"
+          }
+        ]
+      }
+    ]
+  },
+  "sds_dfd": {
+    "section_heading": "Definisi Aliran Data",
+    "intro": "Bahagian ini memperincikan Gambar Rajah Konteks (DFD-TB-00) dan Aliran Data Aras 1 (DFD-TB-01) bagi Modul Pengurusan Tempahan Bilik.",
+    "diagrams": [
+      {
+        "dfd_id": "DFD-TB-00",
+        "dfd_name": "Sistem Tempahan Bilik",
+        "dfd_level": "Aras 0",
+        "flows": [
+          {
+            "nama_aliran": "Maklumat Permohonan Tempahan",
+            "sumber": {
+              "type": "external_entity",
+              "id": "E1",
+              "name": "Pemohon"
+            },
+            "destinasi": {
+              "type": "system_function",
+              "id": "DFD-TB-00",
+              "name": "Sistem Tempahan Bilik"
+            },
+            "atribut": ["id_bilik", "tajuk_mesyuarat", "tarikh_tempahan", "masa_mula", "masa_tamat"],
+            "crud": "C/R"
+          },
+          {
+            "nama_aliran": "Keputusan Kelulusan",
+            "sumber": {
+              "type": "external_entity",
+              "id": "E2",
+              "name": "Pegawai Penyelaras Bilik"
+            },
+            "destinasi": {
+              "type": "system_function",
+              "id": "DFD-TB-00",
+              "name": "Sistem Tempahan Bilik"
+            },
+            "atribut": ["id", "status_tempahan", "catatan_pelulus"],
+            "crud": "R/U"
+          },
+          {
+            "nama_aliran": "Notifikasi Status Tempahan",
+            "sumber": {
+              "type": "system_function",
+              "id": "DFD-TB-00",
+              "name": "Sistem Tempahan Bilik"
+            },
+            "destinasi": {
+              "type": "external_entity",
+              "id": "E1",
+              "name": "Pemohon"
+            },
+            "atribut": ["id", "status_tempahan", "catatan_pelulus"],
+            "crud": "R"
+          }
+        ]
+      },
+      {
+        "dfd_id": "DFD-TB-01",
+        "dfd_name": "Pengurusan Tempahan Bilik",
+        "dfd_level": "Aras 1",
+        "flows": [
+          {
+            "nama_aliran": "Kriteria Carian Bilik",
+            "sumber": {
+              "type": "external_entity",
+              "id": "E1",
+              "name": "Pemohon"
+            },
+            "destinasi": {
+              "type": "system_function",
+              "id": "DFD-TB-01-01",
+              "name": "Semak Ketersediaan Bilik"
+            },
+            "atribut": ["tarikh_tempahan", "masa_mula", "masa_tamat"],
+            "crud": "R"
+          },
+          {
+            "nama_aliran": "Senarai Bilik Aktif",
+            "sumber": {
+              "type": "data_store",
+              "id": "DS-TB-01",
+              "name": "tbl_bilik"
+            },
+            "destinasi": {
+              "type": "system_function",
+              "id": "DFD-TB-01-01",
+              "name": "Semak Ketersediaan Bilik"
+            },
+            "atribut": ["id", "kod_bilik", "nama_bilik", "kapasiti"],
+            "crud": "R"
+          },
+          {
+            "nama_aliran": "Semakan Slot Tempahan",
+            "sumber": {
+              "type": "data_store",
+              "id": "DS-TB-02",
+              "name": "tbl_tempahan"
+            },
+            "destinasi": {
+              "type": "system_function",
+              "id": "DFD-TB-01-01",
+              "name": "Semak Ketersediaan Bilik"
+            },
+            "atribut": ["id_bilik", "tarikh_tempahan", "masa_mula", "masa_tamat", "status_tempahan"],
+            "crud": "R"
+          },
+          {
+            "nama_aliran": "Rekod Permohonan Baharu",
+            "sumber": {
+              "type": "system_function",
+              "id": "DFD-TB-01-02",
+              "name": "Daftar Permohonan Tempahan"
+            },
+            "destinasi": {
+              "type": "data_store",
+              "id": "DS-TB-02",
+              "name": "tbl_tempahan"
+            },
+            "atribut": ["id_bilik", "tajuk_mesyuarat", "tarikh_tempahan", "masa_mula", "masa_tamat", "status_tempahan"],
+            "crud": "C"
+          },
+          {
+            "nama_aliran": "Kemas Kini Keputusan Kelulusan",
+            "sumber": {
+              "type": "system_function",
+              "id": "DFD-TB-02-01",
+              "name": "Proses Kelulusan Tempahan"
+            },
+            "destinasi": {
+              "type": "data_store",
+              "id": "DS-TB-02",
+              "name": "tbl_tempahan"
+            },
+            "atribut": ["id", "status_tempahan", "catatan_pelulus"],
+            "crud": "R/U"
+          },
+          {
+            "nama_aliran": "Slip Keputusan Tempahan",
+            "sumber": {
+              "type": "system_function",
+              "id": "DFD-TB-02-01",
+              "name": "Proses Kelulusan Tempahan"
+            },
+            "destinasi": {
+              "type": "external_entity",
+              "id": "E1",
+              "name": "Pemohon"
+            },
+            "atribut": ["id", "status_tempahan", "catatan_pelulus"],
+            "crud": "R"
+          }
+        ]
+      }
+    ]
+  },
+  "sds_erd": {
+    "section_heading": "Skema Logikal Pangkalan Data",
+    "intro": "Entiti berikut digunakan untuk menyimpan data induk bilik mesyuarat dan transaksi tempahan.",
+    "entities": [
+      {
+        "nama_jadual": "tbl_bilik",
+        "keterangan_jadual": "Menyimpan senarai bilik mesyuarat yang boleh ditempah di agensi.",
+        "attributes": [
+          {
+            "nama": "#* id",
+            "pilihan": "T",
+            "format": "uuid",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Pengenal unik bilik mesyuarat."
+          },
+          {
+            "nama": "U* kod_bilik",
+            "pilihan": "T",
+            "format": "varchar",
+            "saiz": "20",
+            "tempat_perpuluhan": "",
+            "keterangan": "Kod rujukan bilik (contoh: BM-ARAS3-01)."
+          },
+          {
+            "nama": "* nama_bilik",
+            "pilihan": "T",
+            "format": "varchar",
+            "saiz": "120",
+            "tempat_perpuluhan": "",
+            "keterangan": "Nama rasmi bilik mesyuarat."
+          },
+          {
+            "nama": "* kapasiti",
+            "pilihan": "T",
+            "format": "int",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Bilangan maksimum peserta yang dibenarkan."
+          },
+          {
+            "nama": "* status_aktif",
+            "pilihan": "T",
+            "format": "boolean",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Penanda sama ada bilik aktif untuk ditempah."
+          }
+        ]
+      },
+      {
+        "nama_jadual": "tbl_tempahan",
+        "keterangan_jadual": "Menyimpan rekod permohonan dan status kelulusan tempahan bilik mesyuarat.",
+        "attributes": [
+          {
+            "nama": "#* id",
+            "pilihan": "T",
+            "format": "uuid",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Pengenal unik transaksi tempahan."
+          },
+          {
+            "nama": "FK* id_bilik",
+            "pilihan": "T",
+            "format": "uuid",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Rujukan kepada tbl_bilik.id."
+          },
+          {
+            "nama": "* tajuk_mesyuarat",
+            "pilihan": "T",
+            "format": "varchar",
+            "saiz": "200",
+            "tempat_perpuluhan": "",
+            "keterangan": "Tajuk rasmi mesyuarat atau aktiviti."
+          },
+          {
+            "nama": "* tarikh_tempahan",
+            "pilihan": "T",
+            "format": "date",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Tarikh penggunaan bilik mesyuarat."
+          },
+          {
+            "nama": "* masa_mula",
+            "pilihan": "T",
+            "format": "datetime",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Masa mula tempahan."
+          },
+          {
+            "nama": "* masa_tamat",
+            "pilihan": "T",
+            "format": "datetime",
+            "saiz": "",
+            "tempat_perpuluhan": "",
+            "keterangan": "Masa tamat tempahan (mesti melebihi masa mula)."
+          },
+          {
+            "nama": "* status_tempahan",
+            "pilihan": "T",
+            "format": "varchar",
+            "saiz": "30",
+            "tempat_perpuluhan": "",
+            "keterangan": "Status semasa: MENUNGGU, DILULUSKAN, atau DITOLAK."
+          },
+          {
+            "nama": "° catatan_pelulus",
+            "pilihan": "Y",
+            "format": "varchar",
+            "saiz": "500",
+            "tempat_perpuluhan": "",
+            "keterangan": "Ulasan atau sebab kelulusan atau penolakan."
+          }
+        ]
+      }
+    ]
+  },
+  "sds_ui_mapping": {
+    "section_heading": "Reka Bentuk Antara Muka Pengguna dan Pemetaan Data",
+    "intro": "Bahagian ini memetakan objek antara muka pengguna bagi skrin UI-TB-01 dan UI-TB-02 kepada jadual pangkalan data logikal.",
+    "screens": [
+      {
+        "ui_id": "UI-TB-01",
+        "nama_skrin": "Borang Permohonan Tempahan Bilik",
+        "groups": [
+          {
+            "group_title": "Bahagian A: Maklumat Bilik & Slot Masa",
+            "fields": [
+              {
+                "nama_label": "Bilik Mesyuarat",
+                "jenis_objek": "Senarai Pilihan",
+                "nama_jadual": "tbl_bilik",
+                "nama_medan_data": "nama_bilik",
+                "crud": "R",
+                "catatan": "Mandatori; papar bilik berstatus aktif sahaja."
+              },
+              {
+                "nama_label": "Tarikh Tempahan",
+                "jenis_objek": "Kotak Tarikh",
+                "nama_jadual": "tbl_tempahan",
+                "nama_medan_data": "tarikh_tempahan",
+                "crud": "C/R",
+                "catatan": "Mandatori; tarikh tidak boleh kurang daripada tarikh semasa."
+              },
+              {
+                "nama_label": "Masa Mula",
+                "jenis_objek": "Kotak Masa",
+                "nama_jadual": "tbl_tempahan",
+                "nama_medan_data": "masa_mula",
+                "crud": "C/R",
+                "catatan": "Mandatori; dalam waktu pejabat (08:00 - 17:00)."
+              },
+              {
+                "nama_label": "Masa Tamat",
+                "jenis_objek": "Kotak Masa",
+                "nama_jadual": "tbl_tempahan",
+                "nama_medan_data": "masa_tamat",
+                "crud": "C/R",
+                "catatan": "Mandatori; mesti melebihi Masa Mula."
+              }
+            ]
+          },
+          {
+            "group_title": "Bahagian B: Butiran Mesyuarat & Tindakan",
+            "fields": [
+              {
+                "nama_label": "Tajuk Mesyuarat",
+                "jenis_objek": "Kotak Teks",
+                "nama_jadual": "tbl_tempahan",
+                "nama_medan_data": "tajuk_mesyuarat",
+                "crud": "C/R",
+                "catatan": "Mandatori; maksimum 200 aksara."
+              },
+              {
+                "nama_label": "Hantar Permohonan",
+                "jenis_objek": "Butang",
+                "nama_jadual": "tbl_tempahan",
+                "nama_medan_data": "status_tempahan",
+                "crud": "C",
+                "catatan": "Menyimpan rekod dengan status awal MENUNGGU."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ui_id": "UI-TB-02",
+        "nama_skrin": "Skrin Kelulusan Tempahan Bilik",
+        "groups": [
+          {
+            "group_title": "Bahagian A: Semakan & Keputusan Pelulus",
+            "fields": [
+              {
+                "nama_label": "Status Kelulusan",
+                "jenis_objek": "Senarai Pilihan",
+                "nama_jadual": "tbl_tempahan",
+                "nama_medan_data": "status_tempahan",
+                "crud": "R/U",
+                "catatan": "Mandatori; pilihan DILULUSKAN atau DITOLAK."
+              },
+              {
+                "nama_label": "Catatan Pelulus",
+                "jenis_objek": "Ruang Teks",
+                "nama_jadual": "tbl_tempahan",
+                "nama_medan_data": "catatan_pelulus",
+                "crud": "R/U",
+                "catatan": "Mandatori jika status DITOLAK; maksimum 500 aksara."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "sds_usecase": {
+    "section_heading": "Senario Use Case",
+    "intro": "Senario berikut menerangkan aliran interaksi bagi UC-TB-01 dan UC-TB-02 dalam Modul Pengurusan Tempahan Bilik.",
+    "use_cases": [
+      {
+        "rujukan": "UC-TB-01",
+        "fungsi": "Mohon Tempahan Bilik Mesyuarat",
+        "keterangan": "Pemohon menyemak ketersediaan bilik dan menghantar permohonan tempahan baharu.",
+        "pra_syarat": "Pemohon telah log masuk ke sistem.\nPemohon mempunyai peranan pegawai aktif.",
+        "aktor": "Pemohon",
+        "steps": [
+          {
+            "input_dan_proses": "Pemohon memilih bilik mesyuarat, tarikh, masa mula, dan masa tamat.",
+            "rujukan_ui": "UI-TB-01",
+            "keperluan_syarat": "Tarikh tempahan tidak boleh kurang daripada tarikh semasa."
+          },
+          {
+            "input_dan_proses": "Sistem menyemak pertindihan jadual dalam tbl_tempahan dan mengesahkan slot masa tersedia.",
+            "rujukan_ui": "UI-TB-01",
+            "keperluan_syarat": "Slot masa tidak boleh bertindih dengan tempahan berstatus DILULUSKAN."
+          },
+          {
+            "input_dan_proses": "Pemohon memasukkan tajuk mesyuarat dan menekan butang Hantar Permohonan.",
+            "rujukan_ui": "UI-TB-01",
+            "keperluan_syarat": "Tajuk mesyuarat mandatori dengan maksimum 200 aksara."
+          },
+          {
+            "input_dan_proses": "Sistem menyimpan rekod permohonan dengan status MENUNGGU dan menghantar e-mel notifikasi kepada Pegawai Penyelaras.",
+            "rujukan_ui": "Automasi Sistem",
+            "keperluan_syarat": "E-mel notifikasi dihantar dalam tempoh kurang daripada 1 minit."
+          }
+        ],
+        "pasca_syarat": "Rekod tempahan baharu disimpan dengan status MENUNGGU dan notifikasi dihantar kepada pegawai penyelaras.",
+        "proses_alternatif": "Sekiranya slot masa yang dipilih telah ditempah oleh pengguna lain, sistem memaparkan mesej ralat pertindihan jadual dan menghalang penghantaran borang.",
+        "includes": ["UC-TB-02"],
+        "artifacts": ["Slip Pengesahan Tempahan"]
+      },
+      {
+        "rujukan": "UC-TB-02",
+        "fungsi": "Lulus Permohonan Tempahan Bilik",
+        "keterangan": "Pegawai penyelaras menyemak dan meluluskan atau menolak permohonan tempahan bilik.",
+        "pra_syarat": "Pegawai penyelaras telah log masuk ke sistem.\nTerdapat permohonan berstatus MENUNGGU dalam sistem.",
+        "aktor": "Pegawai Penyelaras Bilik",
+        "steps": [
+          {
+            "input_dan_proses": "Pegawai penyelaras membuka senarai permohonan menunggu dan memilih satu rekod.",
+            "rujukan_ui": "UI-TB-02",
+            "keperluan_syarat": "Hanya pegawai penyelaras aktif dibenarkan mengakses skrin."
+          },
+          {
+            "input_dan_proses": "Pegawai memilih keputusan DILULUSKAN atau DITOLAK, mengisi catatan, dan menekan butang Simpan.",
+            "rujukan_ui": "UI-TB-02",
+            "keperluan_syarat": "Catatan pelulus mandatori sekiranya keputusan ialah DITOLAK."
+          }
+        ],
+        "pasca_syarat": "Status tempahan dikemas kini kepada DILULUSKAN atau DITOLAK dan pemohon dimaklumkan.",
+        "proses_alternatif": "Sekiranya catatan pelulus dibiarkan kosong bagi keputusan DITOLAK, sistem memaparkan amaran medan mandatori dan tidak menyimpan rekod.",
+        "extends": [],
+        "artifacts": ["Notifikasi Keputusan"]
+      }
+    ]
+  }
+}

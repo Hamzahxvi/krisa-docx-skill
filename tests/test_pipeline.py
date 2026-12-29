@@ -1,0 +1,411 @@
+"""End-to-end and negative-gate tests for krisa-docx-skill (.docx visual fidelity + draw.io pipeline)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+from docx import Document
+from lxml import etree
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SKILL_DIR = REPO_ROOT / "skills" / "krisa-docx"
+SCRIPTS_DIR = SKILL_DIR / "scripts"
+SAMPLE_MODULE = SKILL_DIR / "examples" / "sample_module.json"
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from build_sample_templates import build_all_samples  # noqa: E402
+from compile_docx import compile_krisa_docx  # noqa: E402
+from export_drawio import export_drawio_to_pngs  # noqa: E402
+from generate_drawio import generate_drawio_from_json  # noqa: E402
+from inspect_styles import build_suggested_style_map, inspect_docx_styles  # noqa: E402
+from qa_bm_dbp import lint_bm_dbp_data  # noqa: E402
+from qa_docx import lint_docx  # noqa: E402
+from qa_drawio import lint_drawio  # noqa: E402
+from validate_json import validate_json_file, validate_krisa_data  # noqa: E402
+
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+W = f"{{{W_NS}}}"
+
+
+@pytest.mark.parametrize(
+    "doc_type,expected_sections,expected_seq_tables,expected_total_tables",
+    [
+        # brs: 4 SEQ body tables (Keterangan Fungsi + Senarai Pengguna + 2 Aktiviti) + 3 front-matter tables (Kawalan, Definisi, Penghargaan; Sumber Rujukan is a bullet list)
+        ("brs", ["brs_activity"], 4, 7),
+        # sds_sf_dfd_erd: 5 SEQ body tables + 1 Rekod Pengemaskinian table
+        ("sds_sf_dfd_erd", ["sds_actor_mapping", "sds_dfd", "sds_erd"], 5, 6),
+        # sds_ui: 2 SEQ body tables + 1 Rekod Pengemaskinian table
+        ("sds_ui", ["sds_ui_mapping"], 2, 3),
+        # sds_senario: 2 SEQ body tables + 1 Rekod Pengemaskinian table
+        ("sds_senario", ["sds_usecase"], 2, 3),
+        # full: 13 SEQ body tables (4 BRS + 9 SDS) + 3 front-matter tables (Rekod, Definisi, Penghargaan)
+        (
+            "full",
+            [
+                "brs_activity",
+                "sds_actor_mapping",
+                "sds_dfd",
+                "sds_erd",
+                "sds_ui_mapping",
+                "sds_usecase",
+            ],
+            13,
+            16,
+        ),
+    ],
+)
+def test_doc_types_compile_and_pass_qa(
+    tmp_path: Path,
+    doc_type: str,
+    expected_sections: list[str],
+    expected_seq_tables: int,
+    expected_total_tables: int,
+) -> None:
+    """Verify every KRISA --doc-type mode compiles cleanly and passes all OOXML & visual QA gates."""
+    assets = build_all_samples(tmp_path / "sample")
+
+    insp = inspect_docx_styles(assets["master"])
+    assert insp["direct_formatting_count"] == 0
+    suggested = build_suggested_style_map(insp)
+    for k, v in suggested.items():
+        if k != "source_docx":
+            assert v.lower() != "normal"
+
+    val_report = validate_json_file(SAMPLE_MODULE, allow_missing_images=True)
+    assert val_report["valid"], val_report["errors"]
+
+    out_docx = tmp_path / f"compiled_{doc_type}.docx"
+    summary = compile_krisa_docx(
+        input_json=SAMPLE_MODULE,
+        master_docx=assets["master"],
+        prototypes_docx=assets["prototypes"],
+        style_map_json=assets["style_map"],
+        output_docx=out_docx,
+        doc_type=doc_type,
+    )
+    assert summary["compiled_sections"] == expected_sections
+    assert summary["tables_emitted"] == expected_seq_tables
+    assert summary["stripped_instruction_paragraphs"] == 1
+
+    qa = lint_docx(out_docx)
+    assert qa["passed"], qa["violations"]
+    assert qa["violation_count"] == 0
+    assert qa["tables_checked"] == expected_total_tables
+
+    with zipfile.ZipFile(out_docx, "r") as zf:
+        root = etree.fromstring(zf.read("word/document.xml"))
+    seq_jadual = [
+        (el.text or "").strip()
+        for el in root.iter(f"{W}instrText")
+        if "SEQ Jadual" in (el.text or "")
+    ]
+    assert len(seq_jadual) == expected_seq_tables
+
+    all_text = "\n".join(
+        "".join(t.text or "" for t in p.iter(f"{W}t")) for p in root.iter(f"{W}p")
+    )
+    assert "LAMPIRAN" in all_text
+    if doc_type in ("brs", "full"):
+        assert "1.2.2.1 PFD-TB-01-01" in all_text
+        assert "ID Fungsi Bisnes" in all_text
+    if doc_type in ("sds_sf_dfd_erd", "full"):
+        assert "Entiti tbl_bilik" in all_text
+        assert "ENTITI TBL_BILIK" not in all_text
+        # Verify Portrait -> Landscape transition with continuous Arabic numbering
+        sectprs = root.findall(f".//{W}sectPr")
+        assert len(sectprs) == 3
+        assert sectprs[2].find(f"{W}pgSz").get(f"{W}orient") == "landscape"
+        assert sectprs[2].find(f"{W}pgNumType").get(f"{W}start") is None
+    if doc_type == "sds_senario":
+        assert "SENARAI RAJAH" not in all_text
+
+
+def test_validator_catches_erd_prefix_crud_id_and_traceability() -> None:
+    data = json.loads(SAMPLE_MODULE.read_text(encoding="utf-8"))
+    broken = copy.deepcopy(data)
+
+    broken["brs_activity"]["activities"][0]["rujukan_aktiviti"] = "BAD-ACT"
+    broken["sds_dfd"]["diagrams"][0]["flows"][0]["crud"] = "INSERT"
+    broken["sds_erd"]["entities"][0]["attributes"][0]["pilihan"] = "Y"
+    broken["sds_ui_mapping"]["screens"][0]["groups"][0]["fields"][0]["nama_jadual"] = "tbl_ghost"
+    broken["sds_usecase"]["use_cases"][0]["steps"][0]["rujukan_ui"] = "UI-TB-99"
+    broken["brs_activity"]["diagram_path"] = "missing_diagram.png"
+
+    report = validate_krisa_data(broken, allow_missing_images=False)
+    assert not report["valid"]
+    joined = "\n".join(report["errors"])
+    assert "BAD-ACT" in joined
+    assert "INSERT" in joined
+    assert "ERD:PREFIX" in joined
+    assert "tbl_ghost" in joined
+    assert "UI-TB-99" in joined
+    assert "missing_diagram.png" in joined
+
+
+def test_compile_rejects_normal_style_map(tmp_path: Path) -> None:
+    assets = build_all_samples(tmp_path / "sample")
+    bad_map = json.loads(assets["style_map"].read_text(encoding="utf-8"))
+    bad_map["body_text"] = "Normal"
+    bad_map_path = tmp_path / "bad_style_map.json"
+    bad_map_path.write_text(json.dumps(bad_map), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="MUST NEVER map to 'Normal'"):
+        compile_krisa_docx(
+            input_json=SAMPLE_MODULE,
+            master_docx=assets["master"],
+            prototypes_docx=assets["prototypes"],
+            style_map_json=bad_map_path,
+            output_docx=tmp_path / "out.docx",
+        )
+
+
+def test_qa_docx_catches_core_and_style_gates(tmp_path: Path) -> None:
+    assets = build_all_samples(tmp_path / "sample")
+    out_docx = tmp_path / "broken.docx"
+    compile_krisa_docx(
+        input_json=SAMPLE_MODULE,
+        master_docx=assets["master"],
+        prototypes_docx=assets["prototypes"],
+        style_map_json=assets["style_map"],
+        output_docx=out_docx,
+        doc_type="sds_senario",
+    )
+
+    doc = Document(str(out_docx))
+    doc.add_paragraph("Fallback normal paragraph")
+    p_todo = doc.add_paragraph("TODO: lengkapkan bahagian ini")
+    p_todo.style = doc.styles["Text 1"]
+    p_cap = doc.add_paragraph("Jadual 99: Kapsyen teks biasa tanpa medan SEQ")
+    p_cap.style = doc.styles["Caption"]
+    p_unbold = doc.add_paragraph("Rujuk UI-TB-01 tanpa bold.")
+    p_unbold.style = doc.styles["Text 1"]
+    p_ent = doc.add_paragraph("ENTITI TBL_BILIK")
+    p_ent.style = doc.styles["Heading 2"]
+    p_rajah = doc.add_paragraph("SENARAI RAJAH")
+    p_rajah.style = doc.styles["Heading 1"]
+
+    first_tbl = doc.tables[0]._tbl
+    first_tr = first_tbl.findall(f"{W}tr")[0]
+    first_tc = first_tr.findall(f"{W}tc")[0]
+    tcpr = first_tc.find(f"{W}tcPr")
+    gs = etree.SubElement(tcpr, f"{W}gridSpan")
+    gs.set(f"{W}val", "3")
+    # Also blow out tblGrid width to trigger TABLE_WIDTH_OVERFLOW
+    first_gc = first_tbl.find(f"{W}tblGrid/{W}gridCol")
+    first_gc.set(f"{W}w", "25000")
+    doc.save(str(out_docx))
+
+    qa = lint_docx(out_docx)
+    assert not qa["passed"]
+    gates = {v["gate"] for v in qa["violations"]}
+    assert {
+        "ZERO_NORMAL_STYLE",
+        "PLACEHOLDER_TEXT",
+        "CAPTION_SEQ_FIELD",
+        "TABLE_GRID_INTEGRITY",
+        "TABLE_WIDTH_OVERFLOW",
+        "BOLD_KRISA_ID",
+        "ENTITY_CASING",
+        "CONDITIONAL_SENARAI_RAJAH",
+    }.issubset(gates)
+
+
+def test_drawio_generate_and_qa_pass_and_negative_gates(tmp_path: Path) -> None:
+    drawio_path = tmp_path / "sample_diagrams.drawio"
+    summary = generate_drawio_from_json(SAMPLE_MODULE, drawio_path)
+    # 1 BF Hierarchy + 1 PFD Swimlane + 1 SF Hierarchy + 2 DFD (Aras 0 & Aras 1) + 1 Use Case = 6 pages
+    assert summary["page_count"] == 6
+    assert [p["kind"] for p in summary["pages"]] == [
+        "bf_hierarchy",
+        "pfd_swimlane",
+        "sf_hierarchy",
+        "dfd",
+        "dfd",
+        "usecase",
+    ]
+    assert drawio_path.is_file()
+
+    qa = lint_drawio(drawio_path, SAMPLE_MODULE)
+    assert qa["passed"], qa["violations"]
+    assert qa["violation_count"] == 0
+
+    # Verify canonical actor name appears in DFD & UC pages (no 'E1'/'E2' prefix)
+    xml_text = drawio_path.read_text(encoding="utf-8")
+    assert "Pegawai Penyelaras Bilik" in xml_text
+    assert "E1&lt;br&gt;" not in xml_text
+
+    broken_path = tmp_path / "broken.drawio"
+    root = etree.parse(str(drawio_path)).getroot()
+    first_model = root.find("diagram/mxGraphModel")
+    first_model.set("shadow", "1")
+    first_edge = first_model.find("root/mxCell[@edge='1']")
+    first_edge.set("target", "nonexistent_vertex")
+    for rep in root.xpath(".//mxCell[contains(@style, 'krisaRepeatMarker=1')]"):
+        rep.getparent().remove(rep)
+        break
+    # Move an external entity INSIDE the DFD boundary to trigger DFD_BOUNDARY
+    bnd = root.xpath(".//mxCell[contains(@style, 'krisaDfdBoundary=1')]")[0]
+    ext = root.xpath(".//mxCell[contains(@style, 'krisaNodeType=external_entity')]")[0]
+    ext.set("parent", bnd.get("id"))
+    extra_cell = etree.SubElement(
+        first_model.find("root"),
+        "mxCell",
+        id="v_ghost",
+        value="<b>SF-GHOST-99</b>",
+        style="rounded=1;",
+        vertex="1",
+        parent="1",
+    )
+    etree.SubElement(extra_cell, "mxGeometry", x="0", y="0", width="10", height="10", **{"as": "geometry"})
+    broken_path.write_bytes(etree.tostring(root, xml_declaration=True, encoding="UTF-8"))
+
+    bad_qa = lint_drawio(broken_path, SAMPLE_MODULE)
+    assert not bad_qa["passed"]
+    gates = {v["gate"] for v in bad_qa["violations"]}
+    assert {
+        "NO_SHADOW",
+        "ID_TRACEABILITY",
+        "REPEAT_MARKER",
+        "EDGE_INTEGRITY",
+        "DFD_BOUNDARY",
+    }.issubset(gates)
+
+
+def test_export_drawio_fails_gracefully_without_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    drawio_path = tmp_path / "sample.drawio"
+    generate_drawio_from_json(SAMPLE_MODULE, drawio_path)
+    monkeypatch.setattr("export_drawio.detect_drawio_cli", lambda: None)
+    res = export_drawio_to_pngs(drawio_path, tmp_path / "pngs")
+    assert res["exported"] is False
+    assert "Draw.io Desktop CLI not found" in res["error"]
+
+
+def test_canonical_id_actor_and_erd_column_locks() -> None:
+    data = json.loads(SAMPLE_MODULE.read_text(encoding="utf-8"))
+    broken = copy.deepcopy(data)
+
+    # 1. Conflicting name for same KRISA ID
+    broken["sds_dfd"]["diagrams"][0]["dfd_name"] = "Nama Berbeza DFD-TB-00"
+    # 2. Actor name drift (not in senarai_pengguna)
+    broken["sds_usecase"]["use_cases"][1]["aktor"] = "Pegawai Penyelaras"
+    # 3. UI column not in ERD
+    broken["sds_ui_mapping"]["screens"][0]["groups"][0]["fields"][0]["nama_medan_data"] = "medan_hantu"
+    # 4. DFD attribute not in ERD
+    broken["sds_dfd"]["diagrams"][0]["flows"][0]["atribut"].append("atribut_hantu")
+
+    report = validate_krisa_data(broken, allow_missing_images=True)
+    assert not report["valid"]
+    joined = "\n".join(report["errors"])
+    assert "CANONICAL:ID_NAME" in joined
+    assert "CANONICAL:ACTOR" in joined
+    assert "medan_hantu" in joined
+    assert "atribut_hantu" in joined
+
+
+def test_bm_dbp_linter_catches_spelling_passive_and_leakage() -> None:
+    sample = {
+        "valid_prose": "Rekod pengemaskinian dokumen disimpan dan e-mel dihantar melalui antara muka pangkalan data.",
+        "nama_jadual": "tbl_tempahan",
+        "bad_spelling": "Sila kemaskini emel pada antaramuka pengkalan data dan muatnaik gambarajah.",
+        "bad_passive": "Data akan di simpan dan di paparkan selepas di luluskan.",
+        "bad_terms": "Klik tombol untuk unggah informasi ke dalam Dropdown atau Textbox.",
+    }
+    res = lint_bm_dbp_data(sample)
+    assert not res["passed"]
+    rules = {v["rule"] for v in res["violations"]}
+    assert rules == {"DBP_SPELLING", "DBP_BROKEN_DI_PASSIVE", "DBP_TERM_LEAKAGE"}
+    # Ensure valid 'pengemaskinian' was NOT flagged
+    assert all(v["path"] != "valid_prose" for v in res["violations"])
+
+
+def test_qa_docx_catches_table_centering_and_min_col_width(tmp_path: Path) -> None:
+    assets = build_all_samples(tmp_path / "sample")
+    out_docx = tmp_path / "bad_layout.docx"
+    compile_krisa_docx(
+        input_json=SAMPLE_MODULE,
+        master_docx=assets["master"],
+        prototypes_docx=assets["prototypes"],
+        style_map_json=assets["style_map"],
+        output_docx=out_docx,
+        doc_type="sds_sf_dfd_erd",
+    )
+    doc = Document(str(out_docx))
+    # Break centering on first table and shrink BIL. col on Actor Mapping table
+    tbl0 = doc.tables[0]._tbl
+    jc = tbl0.find(f"{W}tblPr/{W}jc")
+    if jc is not None:
+        jc.getparent().remove(jc)
+    actor_tbl = doc.tables[1]._tbl
+    actor_tbl.find(f"{W}tblGrid/{W}gridCol").set(f"{W}w", "450")
+    doc.save(str(out_docx))
+
+    qa = lint_docx(out_docx)
+    assert not qa["passed"]
+    gates = {v["gate"] for v in qa["violations"]}
+    assert {"TABLE_CENTERING", "TABLE_MIN_COL_WIDTH"}.issubset(gates)
+
+
+def test_qa_drawio_catches_node_overlap_and_edge_stacking(tmp_path: Path) -> None:
+    drawio_path = tmp_path / "clean.drawio"
+    generate_drawio_from_json(SAMPLE_MODULE, drawio_path)
+    assert lint_drawio(drawio_path, SAMPLE_MODULE)["passed"]
+
+    broken_path = tmp_path / "geom_broken.drawio"
+    root = etree.parse(str(drawio_path)).getroot()
+
+    # 1. Inject NODE_OVERLAP on DFD-TB-00 by moving 2nd external entity onto 1st external entity
+    dfd0 = root.xpath(".//diagram[@id='DFD-TB-00']")[0]
+    exts = dfd0.xpath(".//mxCell[contains(@style, 'krisaNodeType=external_entity')]")
+    g0 = exts[0].find("mxGeometry")
+    g1 = exts[1].find("mxGeometry")
+    g1.set("x", g0.get("x"))
+    g1.set("y", g0.get("y"))
+
+    # 2. Inject EDGE_STACKING on DFD-TB-01 by forcing two distinct edges onto identical vertical segment
+    dfd1 = root.xpath(".//diagram[@id='DFD-TB-01']")[0]
+    edges = dfd1.xpath(".//mxCell[@edge='1']")
+    pts_a = edges[1].xpath(".//Array[@as='points']/mxPoint")
+    pts_b = edges[2].xpath(".//Array[@as='points']/mxPoint")
+    same_x = pts_a[0].get("x")
+    pts_a[0].set("y", "100")
+    pts_a[1].set("y", "240")
+    pts_b[0].set("x", same_x)
+    pts_b[1].set("x", same_x)
+    pts_b[0].set("y", "120")
+    pts_b[1].set("y", "260")
+
+    broken_path.write_bytes(etree.tostring(root, xml_declaration=True, encoding="UTF-8"))
+    bad_qa = lint_drawio(broken_path, SAMPLE_MODULE)
+    assert not bad_qa["passed"]
+    gates = {v["gate"] for v in bad_qa["violations"]}
+    assert {"NODE_OVERLAP", "EDGE_STACKING"}.issubset(gates)
+
+
+def test_run_krisa_end_to_end_and_graceful_cli_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify scripts/run_krisa.py runs full pipeline cleanly even without Draw.io CLI."""
+    root_scripts = REPO_ROOT / "scripts"
+    if str(root_scripts) not in sys.path:
+        sys.path.insert(0, str(root_scripts))
+    import run_krisa  # noqa: E402
+
+    monkeypatch.setattr(run_krisa, "detect_drawio_cli", lambda: None)
+    summary = run_krisa.run_krisa_pipeline(
+        input_json=Path("examples/sample_module.json"),
+        doc_type="full",
+        out_dir=tmp_path / "e2e_no_cli",
+    )
+    assert Path(summary["output_docx"]).is_file()
+    assert Path(summary["output_drawio"]).is_file()
+    assert summary["pngs_exported"] == 0
+    assert summary["qa_drawio_violations"] == 0
+    assert summary["qa_docx_violations"] == 0
+    assert summary["diagram_pages"] == 6

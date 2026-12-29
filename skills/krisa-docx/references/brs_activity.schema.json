@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://krisa-docx-skill.local/schemas/brs_activity.schema.json",
+  "title": "BRS Definisi Aktiviti Fungsi Bisnes",
+  "description": "Schema for KRISA BRS 4-column vertical form table (one table per activity).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bf_id", "bf_name", "activities"],
+  "properties": {
+    "section_heading": {
+      "type": "string",
+      "minLength": 1,
+      "default": "Definisi Aktiviti Fungsi Bisnes"
+    },
+    "bf_id": {
+      "type": "string",
+      "minLength": 3
+    },
+    "bf_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intro": {
+      "type": "string"
+    },
+    "diagram_path": {
+      "type": "string"
+    },
+    "diagram_caption": {
+      "type": "string"
+    },
+    "activities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rujukan_fungsi",
+          "nama_fungsi",
+          "rujukan_aktiviti",
+          "nama_aktiviti",
+          "keterangan_aktiviti",
+          "aktor",
+          "tanggungjawab",
+          "kekerapan",
+          "unit_kekerapan",
+          "aktiviti_sebelum",
+          "aktiviti_selepas",
+          "kaedah_operasi",
+          "peraturan_bisnes",
+          "penggunaan_maklumat",
+          "polisi_dasar",
+          "kaedah_alternatif",
+          "ciri_kualiti",
+          "catatan_tambahan"
+        ],
+        "properties": {
+          "rujukan_fungsi": { "type": "string", "minLength": 3 },
+          "nama_fungsi": { "type": "string", "minLength": 1 },
+          "rujukan_aktiviti": {
+            "type": "string",
+            "pattern": "^PFD-[A-Z0-9-]+-\\d{2}$"
+          },
+          "nama_aktiviti": { "type": "string", "minLength": 1 },
+          "keterangan_aktiviti": { "type": "string", "minLength": 1 },
+          "aktor": { "type": "string", "minLength": 1 },
+          "tanggungjawab": { "type": "string", "minLength": 1 },
+          "kekerapan": { "type": "string", "minLength": 1 },
+          "unit_kekerapan": {
+            "type": "string",
+            "enum": ["Jam", "Hari", "Minggu", "Bulan", "Tahun", "Mengikut Keperluan"]
+          },
+          "aktiviti_sebelum": { "type": "string", "minLength": 1 },
+          "aktiviti_selepas": { "type": "string", "minLength": 1 },
+          "kaedah_operasi": { "type": "string", "minLength": 1 },
+          "peraturan_bisnes": { "type": "string", "minLength": 1 },
+          "penggunaan_maklumat": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entiti", "crud", "medan"],
+              "properties": {
+                "entiti": { "type": "string", "minLength": 1 },
+                "crud": {
+                  "type": "string",
+                  "enum": ["C", "R", "U", "D", "CR", "RU", "CU", "CRU", "RUD", "CRUD"]
+                },
+                "medan": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          },
+          "polisi_dasar": { "type": "string", "minLength": 1 },
+          "kaedah_alternatif": { "type": "string", "minLength": 1 },
+          "ciri_kualiti": { "type": "string", "minLength": 1 },
+          "catatan_tambahan": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

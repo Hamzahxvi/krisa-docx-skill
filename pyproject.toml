@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "krisa-docx-skill"
+version = "0.1.0"
+description = "Deterministic OOXML Agent Skill for Malaysian public-sector KRISA documentation (BRS, SRS, SDS)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "python-docx>=1.1.0",
+    "lxml>=5.0.0",
+    "jsonschema>=4.21.0",
+    "mcp>=1.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

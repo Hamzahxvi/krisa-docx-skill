@@ -1,0 +1,15 @@
+{
+  "source_docx": "sample_master.docx",
+  "heading_1": "Heading1",
+  "heading_1_center": "Heading1Center",
+  "heading_2": "Heading2",
+  "heading_3": "Heading3",
+  "heading_4": "Heading4",
+  "entity_heading": "Def-Entiti",
+  "body_text": "Text1",
+  "table_text": "JadualList",
+  "table_header": "JadualHeader",
+  "table_header_dark": "JadualHeaderDark",
+  "caption_table": "Caption",
+  "caption_figure": "CaptionRajah"
+}

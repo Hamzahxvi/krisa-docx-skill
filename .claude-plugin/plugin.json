@@ -1,0 +1,8 @@
+{
+  "name": "krisa-docx-skill",
+  "version": "0.1.0",
+  "description": "Deterministic OOXML Agent Skill for generating Malaysian public-sector KRISA documentation (BRS, SRS, SDS) in Microsoft Word (.docx) with zero template drift and zero Normal-style fallbacks.",
+  "skills": [
+    "skills/krisa-docx"
+  ]
+}

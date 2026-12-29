@@ -1,0 +1,23 @@
+# Generated workspace outputs
+workspace/
+
+# Private agency / official JDN KRISA templates (never commit)
+skills/krisa-docx/assets/private/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+~$*.docx

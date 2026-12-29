@@ -1,0 +1,3 @@
+display_name: "KRISA Docx Generator"
+short_description: "Generate consistent Malaysian public-sector KRISA (BRS, SRS, SDS) Word documents from schema-validated JSON."
+default_prompt: "Draft the requested KRISA module section as schema-validated JSON, validate it with validate_json.py, compile it with compile_docx.py using the locked prototypes, and verify zero QA violations with qa_docx.py."

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://krisa-docx-skill.local/schemas/sds_erd.schema.json",
+  "title": "SDS Skema Logikal Pangkalan Data / Definisi Entiti (ERD)",
+  "description": "Schema for KRISA SDS Entity Definition (exact 6-column grid with space-separated KRISA prefix notation, lowercase SQL types, blank N/A size/decimals, and split legend footer).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["entities"],
+  "properties": {
+    "section_heading": {
+      "type": "string",
+      "minLength": 1,
+      "default": "Skema Logikal Pangkalan Data"
+    },
+    "intro": { "type": "string" },
+    "diagram_path": { "type": "string" },
+    "diagram_caption": { "type": "string" },
+    "entities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nama_jadual", "keterangan_jadual", "attributes"],
+        "properties": {
+          "nama_jadual": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "keterangan_jadual": { "type": "string", "minLength": 1 },
+          "attributes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["nama", "pilihan", "format", "saiz", "tempat_perpuluhan", "keterangan"],
+              "properties": {
+                "nama": {
+                  "type": "string",
+                  "pattern": "^(#\\*|U\\*|FK\\*|FK°|\\*|°)\\s+[a-z][a-z0-9_]*$",
+                  "description": "KRISA prefixed attribute name with space after prefix (e.g., '#* id', 'FK* id_bilik', '° catatan_pelulus')."
+                },
+                "pilihan": {
+                  "type": "string",
+                  "enum": ["Y", "T"]
+                },
+                "format": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_ ]*$",
+                  "description": "Lowercase SQL data type (e.g., uuid, varchar, datetime, boolean, int, decimal, date, time)."
+                },
+                "saiz": {
+                  "type": "string",
+                  "description": "Numeric size or blank '' when N/A."
+                },
+                "tempat_perpuluhan": {
+                  "type": "string",
+                  "description": "Decimal places or blank '' when N/A."
+                },
+                "keterangan": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
