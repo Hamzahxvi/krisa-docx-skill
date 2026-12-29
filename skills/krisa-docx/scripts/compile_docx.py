@@ -104,7 +104,7 @@ def _validate_style_map(style_map: dict[str, str], master_docx: Path) -> None:
             raise ValueError(
                 f"style_map.json key '{key}' -> '{val}' does not exist in {master_docx} styles.xml."
             )
-    for opt_key in ("heading_4", "table_header_dark", "entity_heading"):
+    for opt_key in ("front_matter_heading", "heading_4", "figure_image", "table_header_dark", "entity_heading"):
         if opt_key in style_map:
             val = style_map[opt_key]
             if val.lower() == "normal" or val not in valid_ids:
@@ -659,8 +659,12 @@ def _will_emit_figures(
         if data["sds_ui_mapping"].get("screens"):
             return True
     if doc_type in ("brs", "full") and "brs_activity" in data:
-        if _exists(data["brs_activity"].get("diagram_path")):
+        brs = data["brs_activity"]
+        if _exists(brs.get("diagram_path") or manifest.get(brs.get("bf_id", ""))):
             return True
+        for act in brs.get("activities", []):
+            if _exists(manifest.get(act.get("rujukan_fungsi", ""))):
+                return True
     if doc_type in ("sds_sf_dfd_erd", "full"):
         if "sds_actor_mapping" in data:
             am = data["sds_actor_mapping"]
@@ -709,11 +713,13 @@ def _append_front_matter(
         ),
     )
 
-    def _h1(title: str) -> str:
-        return title.upper() if is_sds else title
+    fm_h_style = style_map.get("front_matter_heading", style_map["heading_1"])
 
-    # 1. Keterangan Dokumen
-    _insert_before_sectpr(body, _make_paragraph(_h1("Keterangan Dokumen"), style_map["heading_1"]))
+    def _fm_h(title: str) -> etree._Element:
+        return _make_paragraph(title.upper(), fm_h_style)
+
+    # 1. KETERANGAN DOKUMEN
+    _insert_before_sectpr(body, _fm_h("KETERANGAN DOKUMEN"))
     _insert_before_sectpr(
         body,
         _make_paragraph(
@@ -722,8 +728,8 @@ def _append_front_matter(
         ),
     )
 
-    # 2. Penafian
-    _insert_before_sectpr(body, _make_paragraph(_h1("Penafian"), style_map["heading_1"]))
+    # 2. PENAFIAN
+    _insert_before_sectpr(body, _fm_h("PENAFIAN"))
     _insert_before_sectpr(
         body,
         _make_paragraph(
@@ -732,9 +738,9 @@ def _append_front_matter(
         ),
     )
 
-    # 3. Kawalan Dokumen (BRS 4-col) vs REKOD PENGEMASKINIAN DOKUMEN (SDS 5-col)
+    # 3. KAWALAN DOKUMEN (BRS 4-col) vs REKOD PENGEMASKINIAN DOKUMEN (SDS 5-col)
     if doc_type == "brs":
-        _insert_before_sectpr(body, _make_paragraph("Kawalan Dokumen", style_map["heading_1"]))
+        _insert_before_sectpr(body, _fm_h("KAWALAN DOKUMEN"))
         kd_rows = fm.get("kawalan_dokumen") or [
             {
                 "no_versi": version,
@@ -759,9 +765,7 @@ def _append_front_matter(
             )
             _insert_before_sectpr(body, tbl)
     else:
-        _insert_before_sectpr(
-            body, _make_paragraph("REKOD PENGEMASKINIAN DOKUMEN", style_map["heading_1"])
-        )
+        _insert_before_sectpr(body, _fm_h("REKOD PENGEMASKINIAN DOKUMEN"))
         rp_rows = fm.get("rekod_pengemaskinian") or [
             {
                 "versi": version,
@@ -788,9 +792,9 @@ def _append_front_matter(
             )
             _insert_before_sectpr(body, tbl)
 
-    # 4. Kandungan, (Conditional) Senarai Rajah, Senarai Jadual — placed BEFORE Definisi/Sumber/Penghargaan
+    # 4. KANDUNGAN, (Conditional) SENARAI RAJAH, SENARAI JADUAL — BEFORE Definisi/Sumber/Penghargaan
     toc_levels = "1-4" if doc_type == "brs" else "1-3"
-    _insert_before_sectpr(body, _make_paragraph(_h1("Kandungan"), style_map["heading_1"]))
+    _insert_before_sectpr(body, _fm_h("KANDUNGAN"))
     _insert_before_sectpr(
         body,
         _make_field_paragraph(
@@ -801,7 +805,7 @@ def _append_front_matter(
     )
 
     if include_senarai_rajah:
-        _insert_before_sectpr(body, _make_paragraph(_h1("Senarai Rajah"), style_map["heading_1"]))
+        _insert_before_sectpr(body, _fm_h("SENARAI RAJAH"))
         _insert_before_sectpr(
             body,
             _make_field_paragraph(
@@ -811,7 +815,7 @@ def _append_front_matter(
             ),
         )
 
-    _insert_before_sectpr(body, _make_paragraph(_h1("Senarai Jadual"), style_map["heading_1"]))
+    _insert_before_sectpr(body, _fm_h("SENARAI JADUAL"))
     _insert_before_sectpr(
         body,
         _make_field_paragraph(
@@ -823,10 +827,10 @@ def _append_front_matter(
 
     # 5. BRS Optional Front-Matter (AFTER Kandungan/Senarai, still inside Roman front-matter)
     if doc_type in ("brs", "full"):
-        # Definisi dan Akronim (3-col: Bil. | Akronim | Keterangan)
+        # DEFINISI DAN AKRONIM (3-col: Bil. | Akronim | Keterangan)
         def_items = fm.get("definisi_akronim")
         if def_items and "definisi_akronim" in prototypes:
-            _insert_before_sectpr(body, _make_paragraph(_h1("Definisi dan Akronim"), style_map["heading_1"]))
+            _insert_before_sectpr(body, _fm_h("DEFINISI DAN AKRONIM"))
             tbl = _clone_simple_table(
                 prototypes["definisi_akronim"],
                 [
@@ -837,10 +841,10 @@ def _append_front_matter(
             )
             _insert_before_sectpr(body, tbl)
 
-        # Sumber Rujukan (intro sentence + native Word bulleted list — NOT a table)
+        # SUMBER RUJUKAN (intro sentence + native Word bulleted list — NOT a table)
         ruj_items = fm.get("sumber_rujukan")
         if ruj_items:
-            _insert_before_sectpr(body, _make_paragraph(_h1("Sumber Rujukan"), style_map["heading_1"]))
+            _insert_before_sectpr(body, _fm_h("SUMBER RUJUKAN"))
             _insert_before_sectpr(
                 body,
                 _make_paragraph(
@@ -854,10 +858,10 @@ def _append_front_matter(
                     body, _make_paragraph(txt, style_map["body_text"], num_id="1")
                 )
 
-        # Penghargaan (intro sentence + 4-col table: Bil | Nama | Jawatan | Agensi)
+        # PENGHARGAAN (intro sentence + 4-col table: Bil | Nama | Jawatan | Agensi)
         png_items = fm.get("penghargaan")
         if png_items and "penghargaan" in prototypes:
-            _insert_before_sectpr(body, _make_paragraph(_h1("Penghargaan"), style_map["heading_1"]))
+            _insert_before_sectpr(body, _fm_h("PENGHARGAAN"))
             _insert_before_sectpr(
                 body,
                 _make_paragraph(
@@ -894,7 +898,8 @@ def _append_front_matter(
 
 
 def _append_lampiran(body: etree._Element, style_map: dict[str, str]) -> None:
-    _insert_before_sectpr(body, _make_paragraph("LAMPIRAN", style_map["heading_1_center"]))
+    fm_h_style = style_map.get("front_matter_heading", style_map["heading_1_center"])
+    _insert_before_sectpr(body, _make_paragraph("LAMPIRAN", fm_h_style))
     _insert_before_sectpr(
         body,
         _make_paragraph(
@@ -923,12 +928,17 @@ def _append_optional_image(
             resolved = cand
 
     if resolved is not None:
+        img_style = style_map.get("figure_image", style_map["body_text"])
         para = doc.add_paragraph()
         ppr = para._p.get_or_add_pPr()
         pstyle = ppr.find(_w("pStyle"))
         if pstyle is None:
             pstyle = etree.SubElement(ppr, _w("pStyle"))
-        pstyle.set(_w("val"), style_map["body_text"])
+        pstyle.set(_w("val"), img_style)
+        jc = ppr.find(_w("jc"))
+        if jc is None:
+            jc = etree.SubElement(ppr, _w("jc"))
+        jc.set(_w("val"), "center")
         para.add_run().add_picture(str(resolved), width=Inches(5.8))
 
     if caption and (resolved is not None or emit_caption_without_image):
@@ -952,6 +962,7 @@ def _compile_brs_chapter(
     prototypes: dict[str, etree._Element],
     style_map: dict[str, str],
     base_dir: Path,
+    manifest: dict[str, str],
     chap_num: int,
     tbl_counter: list[int],
     fig_counter: list[int],
@@ -1000,6 +1011,17 @@ def _compile_brs_chapter(
             style_map["body_text"],
         ),
     )
+    bf_img = manifest.get(section["bf_id"])
+    if bf_img:
+        _append_optional_image(
+            doc,
+            body,
+            bf_img,
+            f"Hierarki Fungsi Bisnes {section['bf_id']} {section['bf_name']}",
+            base_dir,
+            style_map,
+            fig_counter,
+        )
     if "brs_keterangan_fungsi" in prototypes:
         tbl_counter[0] += 1
         _insert_before_sectpr(
@@ -1084,6 +1106,24 @@ def _compile_brs_chapter(
         style_map,
         fig_counter,
     )
+    # Embed each unique PFD-* swimlane PNG from diagram manifest under 1.2.2
+    seen_pfd_imgs: set[str] = set()
+    for act in section["activities"]:
+        pfd_grp = act["rujukan_fungsi"]
+        if pfd_grp in seen_pfd_imgs:
+            continue
+        seen_pfd_imgs.add(pfd_grp)
+        pfd_img = manifest.get(pfd_grp)
+        if pfd_img:
+            _append_optional_image(
+                doc,
+                body,
+                pfd_img,
+                f"Aliran Proses Bisnes {pfd_grp} {act['nama_fungsi']}",
+                base_dir,
+                style_map,
+                fig_counter,
+            )
 
     proto_tbl = prototypes["brs_activity"]
     h4_style = style_map.get("heading_4", style_map["heading_3"])
@@ -1627,6 +1667,27 @@ def compile_krisa_docx(
 
     doc = Document(str(master_docx))
     _enable_update_fields(doc)
+    # Optional client overrides for Heading 1 color/size via style_map.json
+    if "heading1_color" in style_map or "heading1_size_pt" in style_map:
+        h1_id = style_map["heading_1"]
+        for st_el in doc.styles._element.findall(_w("style")):
+            if st_el.get(_w("styleId")) == h1_id:
+                rpr = st_el.find(_w("rPr"))
+                if rpr is None:
+                    rpr = etree.SubElement(st_el, _w("rPr"))
+                if "heading1_color" in style_map:
+                    col = rpr.find(_w("color"))
+                    if col is None:
+                        col = etree.SubElement(rpr, _w("color"))
+                    col.set(_w("val"), str(style_map["heading1_color"]))
+                if "heading1_size_pt" in style_map:
+                    sz_val = str(int(round(float(style_map["heading1_size_pt"]) * 2)))
+                    for sz_tag in ("sz", "szCs"):
+                        sz_el = rpr.find(_w(sz_tag))
+                        if sz_el is None:
+                            sz_el = etree.SubElement(rpr, _w(sz_tag))
+                        sz_el.set(_w("val"), sz_val)
+                break
     body = doc.element.body
     stripped_count = _strip_instruction_paragraphs(body)
     prototypes = _load_prototypes(prototypes_docx)
@@ -1689,7 +1750,7 @@ def compile_krisa_docx(
 
     if doc_type == "brs" and "brs_activity" in data:
         _compile_brs_chapter(
-            doc, body, data, prototypes, style_map, input_json.parent, 1, tbl_counter, fig_counter
+            doc, body, data, prototypes, style_map, input_json.parent, manifest, 1, tbl_counter, fig_counter
         )
         compiled_sections.append("brs_activity")
 
@@ -1742,7 +1803,7 @@ def compile_krisa_docx(
         chap = 1
         if "brs_activity" in data:
             _compile_brs_chapter(
-                doc, body, data, prototypes, style_map, input_json.parent, chap, tbl_counter, fig_counter
+                doc, body, data, prototypes, style_map, input_json.parent, manifest, chap, tbl_counter, fig_counter
             )
             compiled_sections.append("brs_activity")
             chap += 1

@@ -8,15 +8,32 @@ Works out of the box with **Antigravity**, **OpenAI Codex**, and **Claude Code**
 
 ## Use With AI in 1 Prompt
 
-Copy and paste this prompt into **Antigravity**, **Codex**, or **Claude Code** along with your workshop notes, requirements, or database tables:
+Choose either **Quick Mode** (if you already have meeting notes / BRD / Excel specs) or the **Structured Fill-in-the-Blank Template**, then paste into **Antigravity**, **Codex**, or **Claude Code**:
+
+### Option A — Quick Mode (Short Prompt)
 
 ```text
 Use https://github.com/Hamzahxvi/krisa-docx-skill (install via `npx skills add Hamzahxvi/krisa-docx-skill` or follow AGENTS.md).
-Turn my workshop notes below into a validated KRISA module JSON following Bahasa Melayu DBP rules and canonical naming, then run:
+Convert my attached workshop notes / BRD / Excel specs into a validated KRISA module JSON following Bahasa Melayu DBP rules and canonical naming, then run:
   python scripts/run_krisa.py workspace/<module>.json --doc-type full --out-dir workspace/out
 Fix any validation, DBP, diagram, or QA errors until there are 0 violations, and deliver the final .docx and .drawio files.
+```
 
-[PASTE YOUR MODULE REQUIREMENTS, ACTORS, SCREENS, OR TABLES HERE]
+### Option B — Structured Template (Fill-in-the-Blank)
+
+```text
+Use https://github.com/Hamzahxvi/krisa-docx-skill (follow AGENTS.md).
+Draft a validated KRISA module JSON in Bahasa Melayu (DBP) from the details below and run `python scripts/run_krisa.py` until 0 QA violations:
+
+- Module Name & Code: [e.g., M02: Pengurusan Tuntutan Perjalanan (TP)]
+- Deliverable Type: [full / brs / sds_sf_dfd_erd / sds_ui / sds_senario]
+- Actors: [e.g., Pemohon, Pegawai Penyemak, Pelulus Kewangan]
+- Core Processes:
+  1. [e.g., Hantar permohonan tuntutan & muat naik resit]
+  2. [e.g., Semak kelayakan & luluskan bayaran]
+- Database Tables:
+  - [e.g., tbl_tuntutan: id, no_rujukan, jumlah_tuntutan, status_tuntutan]
+  - [e.g., tbl_lampiran: id, id_tuntutan, nama_fail]
 ```
 
 > **Install as an Agent Skill:**

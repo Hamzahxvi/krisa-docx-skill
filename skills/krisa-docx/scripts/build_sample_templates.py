@@ -49,11 +49,14 @@ def _set_style_xml_props(
     page_break_before: bool = False,
     keep_next: bool = False,
     keep_lines: bool = False,
+    outline_lvl: int | None = None,
+    indent_left_twips: int | None = None,
+    indent_hanging_twips: int | None = None,
 ) -> None:
     ppr = style_el.find(_w("pPr"))
     if ppr is None:
         ppr = etree.SubElement(style_el, _w("pPr"))
-    for tag in ("jc", "spacing", "pageBreakBefore", "keepNext", "keepLines"):
+    for tag in ("jc", "spacing", "pageBreakBefore", "keepNext", "keepLines", "outlineLvl", "ind"):
         old = ppr.find(_w(tag))
         if old is not None:
             ppr.remove(old)
@@ -61,6 +64,12 @@ def _set_style_xml_props(
     if align:
         jc = etree.SubElement(ppr, _w("jc"))
         jc.set(_w("val"), align)
+    if indent_left_twips is not None or indent_hanging_twips is not None:
+        ind = etree.SubElement(ppr, _w("ind"))
+        if indent_left_twips is not None:
+            ind.set(_w("left"), str(indent_left_twips))
+        if indent_hanging_twips is not None:
+            ind.set(_w("hanging"), str(indent_hanging_twips))
     sp = etree.SubElement(ppr, _w("spacing"))
     sp.set(_w("before"), str(space_before_twips))
     sp.set(_w("after"), str(space_after_twips))
@@ -73,6 +82,8 @@ def _set_style_xml_props(
         etree.SubElement(ppr, _w("keepNext"))
     if keep_lines:
         etree.SubElement(ppr, _w("keepLines"))
+    if outline_lvl is not None:
+        etree.SubElement(ppr, _w("outlineLvl")).set(_w("val"), str(outline_lvl))
 
     rpr = style_el.find(_w("rPr"))
     if rpr is None:
@@ -101,18 +112,32 @@ def _set_style_xml_props(
 
 
 def _add_custom_styles(doc: Document) -> None:
-    """Register exact KRISA custom paragraph styles so Normal is never needed."""
+    """Register exact KRISA custom paragraph styles (Arial black typography) so Normal is never needed."""
     styles = doc.styles
+
+    # Enforce Arial in docDefaults so no Aptos/Calibri theme font leaks
+    styles_root = styles._element
+    dd = styles_root.find(_w("docDefaults"))
+    if dd is not None:
+        rpr_def = dd.find(f"{_w('rPrDefault')}/{_w('rPr')}")
+        if rpr_def is not None:
+            for rf in list(rpr_def.findall(_w("rFonts"))):
+                rpr_def.remove(rf)
+            rf_new = etree.SubElement(rpr_def, _w("rFonts"))
+            rf_new.set(_w("ascii"), "Arial")
+            rf_new.set(_w("hAnsi"), "Arial")
+            rf_new.set(_w("cs"), "Arial")
 
     def _ensure(name: str, **kwargs: object) -> None:
         st = styles[name] if name in styles else styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH)
         _set_style_xml_props(st._element, **kwargs)  # type: ignore[arg-type]
 
+    # Standardized Chapter Heading 1: Arial 16pt Bold #000000 ALL-CAPS
     _ensure(
         "Heading 1",
         font_name="Arial",
-        size_pt=22.0,
-        color_hex="002060",
+        size_pt=16.0,
+        color_hex="000000",
         bold=True,
         caps=True,
         align="left",
@@ -121,12 +146,13 @@ def _add_custom_styles(doc: Document) -> None:
         page_break_before=True,
         keep_next=True,
         keep_lines=True,
+        outline_lvl=0,
     )
     _ensure(
         "Heading 1 Center",
         font_name="Arial",
-        size_pt=22.0,
-        color_hex="002060",
+        size_pt=16.0,
+        color_hex="000000",
         bold=True,
         caps=True,
         align="center",
@@ -134,6 +160,22 @@ def _add_custom_styles(doc: Document) -> None:
         space_after_twips=240,
         keep_next=True,
         keep_lines=True,
+    )
+    # Dedicated FrontMatterHeading: Arial 14pt Bold #000000 Centered ALL-CAPS, pageBreakBefore, outlineLvl=0
+    _ensure(
+        "FrontMatterHeading",
+        font_name="Arial",
+        size_pt=14.0,
+        color_hex="000000",
+        bold=True,
+        caps=True,
+        align="center",
+        space_before_twips=240,
+        space_after_twips=240,
+        page_break_before=True,
+        keep_next=True,
+        keep_lines=True,
+        outline_lvl=0,
     )
     _ensure(
         "Heading 2",
@@ -146,6 +188,7 @@ def _add_custom_styles(doc: Document) -> None:
         space_before_twips=240,
         space_after_twips=240,
         keep_next=True,
+        outline_lvl=1,
     )
     _ensure(
         "Heading 3",
@@ -158,6 +201,7 @@ def _add_custom_styles(doc: Document) -> None:
         space_before_twips=240,
         space_after_twips=240,
         keep_next=True,
+        outline_lvl=2,
     )
     _ensure(
         "Heading 4",
@@ -171,6 +215,7 @@ def _add_custom_styles(doc: Document) -> None:
         space_after_twips=120,
         keep_next=True,
         keep_lines=True,
+        outline_lvl=3,
     )
     _ensure(
         "Def-Entiti",
@@ -193,6 +238,17 @@ def _add_custom_styles(doc: Document) -> None:
         space_before_twips=120,
         space_after_twips=120,
         line_twips=360,
+    )
+    # Centered embedded diagram image style: Gambar
+    _ensure(
+        "Gambar",
+        font_name="Arial",
+        size_pt=12.0,
+        color_hex="000000",
+        align="center",
+        space_before_twips=120,
+        space_after_twips=60,
+        keep_next=True,
     )
     _ensure(
         "Jadual List",
@@ -230,29 +286,54 @@ def _add_custom_styles(doc: Document) -> None:
         line_twips=240,
         keep_next=True,
     )
+    # Named KRISA caption styles: Cap-Jadual & Cap-Rajah
     _ensure(
-        "Caption",
+        "Cap-Jadual",
         font_name="Arial",
         size_pt=12.0,
         color_hex="000000",
         bold=True,
         italic=False,
         align="center",
-        space_before_twips=120,
-        space_after_twips=60,
+        space_before_twips=240,
+        space_after_twips=120,
         keep_next=True,
     )
     _ensure(
-        "Caption Rajah",
+        "Cap-Rajah",
         font_name="Arial",
         size_pt=12.0,
         color_hex="000000",
         bold=True,
         italic=False,
         align="center",
-        space_before_twips=120,
-        space_after_twips=60,
-        keep_next=True,
+        space_before_twips=60,
+        space_after_twips=240,
+        keep_next=False,
+    )
+    # Explicitly configure TOC 1-4 and Table of Figures to Arial 12pt Black
+    for lvl_idx, toc_name in enumerate(("TOC 1", "TOC 2", "TOC 3", "TOC 4"), start=1):
+        _ensure(
+            toc_name,
+            font_name="Arial",
+            size_pt=12.0,
+            color_hex="000000",
+            align="left",
+            space_before_twips=60,
+            space_after_twips=100,
+            indent_left_twips=lvl_idx * 480,
+            indent_hanging_twips=480,
+        )
+    _ensure(
+        "Table of Figures",
+        font_name="Arial",
+        size_pt=12.0,
+        color_hex="000000",
+        align="left",
+        space_before_twips=60,
+        space_after_twips=100,
+        indent_left_twips=480,
+        indent_hanging_twips=480,
     )
 
 
@@ -1018,16 +1099,18 @@ def build_sample_style_map(master_path: Path, output_path: Path) -> dict[str, st
         "source_docx": master_path.name,
         "heading_1": "Heading1",
         "heading_1_center": "Heading1Center",
+        "front_matter_heading": "FrontMatterHeading",
         "heading_2": "Heading2",
         "heading_3": "Heading3",
         "heading_4": "Heading4",
         "entity_heading": "Def-Entiti",
         "body_text": "Text1",
+        "figure_image": "Gambar",
         "table_text": "JadualList",
         "table_header": "JadualHeader",
         "table_header_dark": "JadualHeaderDark",
-        "caption_table": "Caption",
-        "caption_figure": "CaptionRajah",
+        "caption_table": "Cap-Jadual",
+        "caption_figure": "Cap-Rajah",
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(

@@ -2,14 +2,16 @@
   "source_docx": "sample_master.docx",
   "heading_1": "Heading1",
   "heading_1_center": "Heading1Center",
+  "front_matter_heading": "FrontMatterHeading",
   "heading_2": "Heading2",
   "heading_3": "Heading3",
   "heading_4": "Heading4",
   "entity_heading": "Def-Entiti",
   "body_text": "Text1",
+  "figure_image": "Gambar",
   "table_text": "JadualList",
   "table_header": "JadualHeader",
   "table_header_dark": "JadualHeaderDark",
-  "caption_table": "Caption",
-  "caption_figure": "CaptionRajah"
+  "caption_table": "Cap-Jadual",
+  "caption_figure": "Cap-Rajah"
 }

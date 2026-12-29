@@ -833,9 +833,37 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
         for slot, (_y, fidx, role) in zip(slots, items):
             port_assignments[(fidx, role)] = slot
 
+    # Pre-assign nested-bracket channels for 2+ downward outgoing right-side flows per process:
+    # upper/shorter-drop flow (smaller exitY) gets LARGEST x (outermost), deeper drops step LEFT by 22px
+    downward_nested_chan_x: dict[int, int] = {}
+    downward_by_proc: dict[str, list[tuple[float, int]]] = defaultdict(list)
+    for rf in resolved_flows:
+        if rf["is_bypass"] or not rf["going_right"]:
+            continue
+        fl = rf["flow"]
+        if fl["sumber"]["type"] == "system_function" and fl["destinasi"]["type"] == "data_store":
+            sx, sy, sw, sh = node_rect[rf["src_cid"]]
+            dx, dy, dw, dh = node_rect[rf["dst_cid"]]
+            ey = port_assignments.get((rf["idx"], "src"), 0.50)
+            src_y_est = sy + ey * sh
+            dst_y_est = dy + 0.5 * dh
+            if dst_y_est > src_y_est + 4.0:
+                downward_by_proc[rf["src_cid"]].append((ey, rf["idx"]))
+
+    nested_base_x = boundary_x + proc_local_x + proc_w + 90
+    nested_cursor = 0
+    for _pcid, items in downward_by_proc.items():
+        if len(items) >= 2:
+            items.sort(key=lambda t: (t[0], t[1]))  # upper exitY first -> gets largest x
+            k = len(items)
+            for rank, (_ey, fidx) in enumerate(items):
+                # rank=0 (uppermost) gets nested_cursor + (k - 1 - rank) -> largest x
+                downward_nested_chan_x[fidx] = nested_base_x + (nested_cursor + (k - 1 - rank)) * 22
+            nested_cursor += k
+
     # Pass 2: assign dedicated non-crossing channels (bypass uses innermost channel going down)
     left_chan_idx = 0
-    right_non_bypass_idx = 0
+    right_non_bypass_idx = nested_cursor
     right_bypass_idx = 0
 
     for rf in resolved_flows:
@@ -875,9 +903,12 @@ def _build_dfd_page(diag: dict[str, Any]) -> etree._Element:
                 (exit_chan_x, dst_y),
             ]
             use_offset_label = True
+        elif fidx in downward_nested_chan_x:
+            chan_x = downward_nested_chan_x[fidx]
+            waypoints = [(chan_x, src_y), (chan_x, dst_y)]
         else:
             # Non-bypass right-corridor edges start further right so they never cross downward bypasses
-            chan_x = boundary_x + proc_local_x + proc_w + 90 + right_non_bypass_idx * 22
+            chan_x = nested_base_x + right_non_bypass_idx * 22
             right_non_bypass_idx += 1
             waypoints = [(chan_x, src_y), (chan_x, dst_y)]
 

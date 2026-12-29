@@ -181,6 +181,23 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
                 )
 
     def _check_paragraph(p: etree._Element, location: str) -> None:
+        # Check embedded image centering (Gambar style or centered jc) even when text is empty
+        if check_style_fidelity and location.startswith("body.p["):
+            if p.find(f".//{_w('drawing')}") is not None:
+                img_st = _p_style(p)
+                img_al = _p_align(p) or (style_meta.get(img_st or "", {}).get("align"))
+                if img_st != "Gambar" or img_al != "center":
+                    violations.append(
+                        {
+                            "gate": "IMAGE_CENTERING",
+                            "location": location,
+                            "detail": (
+                                f"Embedded image paragraph must use 'Gambar' style and center alignment "
+                                f"(got style={img_st!r}, align={img_al!r})."
+                            ),
+                            "snippet": "<drawing>",
+                        }
+                    )
         text = _p_text(p)
         if not text:
             return
@@ -207,9 +224,9 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
                         "snippet": text[:80],
                     }
                 )
-        # Gate 4: Caption Field Gate
+        # Gate 4: Caption Field Gate & Named Caption Styles (Cap-Jadual / Cap-Rajah)
         is_caption_style = bool(
-            style_id and ("caption" in style_id.lower() or "kapsyen" in style_id.lower())
+            style_id and ("caption" in style_id.lower() or "kapsyen" in style_id.lower() or "cap-" in style_id.lower())
         )
         if location.startswith("body.p[") and (
             (is_caption_style and CAPTION_PREFIX_RE.match(text))
@@ -224,6 +241,25 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
                         "snippet": text[:80],
                     }
                 )
+            elif check_style_fidelity:
+                if text.lower().startswith("jadual ") and style_id != "Cap-Jadual":
+                    violations.append(
+                        {
+                            "gate": "CAPTION_STYLE",
+                            "location": location,
+                            "detail": f"Jadual caption must use 'Cap-Jadual' style (got '{style_id}').",
+                            "snippet": text[:80],
+                        }
+                    )
+                elif text.lower().startswith("rajah ") and style_id != "Cap-Rajah":
+                    violations.append(
+                        {
+                            "gate": "CAPTION_STYLE",
+                            "location": location,
+                            "detail": f"Rajah caption must use 'Cap-Rajah' style (got '{style_id}').",
+                            "snippet": text[:80],
+                        }
+                    )
         # Gate 9: No uppercase ENTITI TBL_* leak
         if check_style_fidelity and location.startswith("body.p["):
             if UPPERCASE_ENTITY_LEAK_RE.search(text):
@@ -450,25 +486,40 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
                 )
         if "Heading1" in style_meta:
             h1 = style_meta["Heading1"]
-            if h1.get("color") != "002060" or h1.get("size_pt") != 22.0 or not h1.get("bold"):
+            if h1.get("font") != "Arial" or not h1.get("bold") or (h1.get("size_pt") or 0) < 14.0:
                 violations.append(
                     {
                         "gate": "STYLE_SPEC_FIDELITY",
                         "location": "styles.xml#Heading1",
-                        "detail": f"Heading1 must be 22pt #002060 bold (got {h1}).",
+                        "detail": f"Heading1 must be Arial >= 14pt bold (got {h1}).",
                         "snippet": "",
                     }
                 )
-        for cap_sid in ("Caption", "CaptionRajah"):
-            if cap_sid in style_meta and not style_meta[cap_sid].get("keep_next"):
-                violations.append(
-                    {
-                        "gate": "STYLE_SPEC_FIDELITY",
-                        "location": f"styles.xml#{cap_sid}",
-                        "detail": f"Caption style '{cap_sid}' must enable keepNext.",
-                        "snippet": "",
-                    }
-                )
+        if "Cap-Jadual" in style_meta and not style_meta["Cap-Jadual"].get("keep_next"):
+            violations.append(
+                {
+                    "gate": "STYLE_SPEC_FIDELITY",
+                    "location": "styles.xml#Cap-Jadual",
+                    "detail": "Caption style 'Cap-Jadual' must enable keepNext.",
+                    "snippet": "",
+                }
+            )
+        # Zero Aptos font leak gate across styles.xml and document.xml
+        for xml_label, xml_root in (("styles.xml", styles_root), ("document.xml", root)):
+            if xml_root is None:
+                continue
+            for rf in xml_root.iter(_w("rFonts")):
+                vals = [rf.get(_w(a)) or "" for a in ("ascii", "hAnsi", "cs", "eastAsia")]
+                if any("aptos" in v.lower() for v in vals):
+                    violations.append(
+                        {
+                            "gate": "NO_APTOS_FONT",
+                            "location": xml_label,
+                            "detail": f"Forbidden 'Aptos' font leak detected in {xml_label}: {vals}.",
+                            "snippet": "",
+                        }
+                    )
+                    break
 
         uf_ok = False
         if settings_root is not None:

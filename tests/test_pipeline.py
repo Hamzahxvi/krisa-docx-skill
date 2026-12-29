@@ -183,7 +183,7 @@ def test_qa_docx_catches_core_and_style_gates(tmp_path: Path) -> None:
     p_todo = doc.add_paragraph("TODO: lengkapkan bahagian ini")
     p_todo.style = doc.styles["Text 1"]
     p_cap = doc.add_paragraph("Jadual 99: Kapsyen teks biasa tanpa medan SEQ")
-    p_cap.style = doc.styles["Caption"]
+    p_cap.style = doc.styles["Cap-Jadual"]
     p_unbold = doc.add_paragraph("Rujuk UI-TB-01 tanpa bold.")
     p_unbold.style = doc.styles["Text 1"]
     p_ent = doc.add_paragraph("ENTITI TBL_BILIK")
@@ -409,3 +409,88 @@ def test_run_krisa_end_to_end_and_graceful_cli_fallback(
     assert summary["qa_drawio_violations"] == 0
     assert summary["qa_docx_violations"] == 0
     assert summary["diagram_pages"] == 6
+
+
+def test_nested_bracket_3_downward_dfd_flows_and_centered_image_caption_styles(
+    tmp_path: Path,
+) -> None:
+    """Regression test: 3 downward DFD flows use nested-bracket channels + Gambar/Cap-Rajah/Cap-Jadual styles."""
+    # 1. Build a 3-downward-flow DFD JSON and verify nested-bracket channel x ordering + 0 QA violations
+    mini = {
+        "module_meta": {"module_code": "NB", "module_name": "Ujian Nested"},
+        "sds_dfd": {
+            "diagrams": [
+                {
+                    "dfd_id": "DFD-NB-01",
+                    "dfd_name": "Aliran Tiga Storan",
+                    "dfd_level": "Aras 1",
+                    "flows": [
+                        {
+                            "nama_aliran": "Simpan Rekod Pertama",
+                            "sumber": {"type": "system_function", "id": "DFD-NB-01-01", "name": "Proses Utama"},
+                            "destinasi": {"type": "data_store", "id": "DS-NB-01", "name": "tbl_satu"},
+                            "atribut": ["id"],
+                            "crud": "C",
+                        },
+                        {
+                            "nama_aliran": "Simpan Rekod Kedua",
+                            "sumber": {"type": "system_function", "id": "DFD-NB-01-01", "name": "Proses Utama"},
+                            "destinasi": {"type": "data_store", "id": "DS-NB-02", "name": "tbl_dua"},
+                            "atribut": ["id"],
+                            "crud": "C",
+                        },
+                        {
+                            "nama_aliran": "Simpan Rekod Ketiga",
+                            "sumber": {"type": "system_function", "id": "DFD-NB-01-01", "name": "Proses Utama"},
+                            "destinasi": {"type": "data_store", "id": "DS-NB-03", "name": "tbl_tiga"},
+                            "atribut": ["id"],
+                            "crud": "C",
+                        },
+                    ],
+                }
+            ]
+        },
+    }
+    mini_json = tmp_path / "mini_dfd.json"
+    mini_json.write_text(json.dumps(mini), encoding="utf-8")
+    mini_drawio = tmp_path / "mini_dfd.drawio"
+    generate_drawio_from_json(mini_json, mini_drawio)
+
+    qa_d = lint_drawio(mini_drawio, mini_json)
+    assert qa_d["passed"], qa_d["violations"]
+
+    # Verify nested-bracket ordering: upper flow (exitY=0.20) gets largest chan_x, deeper flows step left
+    root = etree.parse(str(mini_drawio)).getroot()
+    edges = root.xpath(".//diagram[@id='DFD-NB-01']//mxCell[@edge='1']")
+    assert len(edges) == 3
+    chan_xs = [int(e.xpath(".//Array[@as='points']/mxPoint")[0].get("x")) for e in edges]
+    assert chan_xs[0] > chan_xs[1] > chan_xs[2], f"Expected nested-bracket x descending, got {chan_xs}"
+
+    # 2. Verify Gambar (centered), Cap-Rajah, Cap-Jadual, FrontMatterHeading, and 0 Aptos in compiled docx
+    assets = build_all_samples(tmp_path / "sample")
+    # Create a tiny valid 1x1 PNG to test real image embedding under BRS BF-* & PFD-*
+    import base64
+
+    png_bytes = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    )
+    img_file = tmp_path / "dummy.png"
+    img_file.write_bytes(png_bytes)
+    manifest = {"BF-TB-01": str(img_file), "PFD-TB-01": str(img_file)}
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    out_docx = tmp_path / "brs_with_imgs.docx"
+    summary = compile_krisa_docx(
+        input_json=SAMPLE_MODULE,
+        master_docx=assets["master"],
+        prototypes_docx=assets["prototypes"],
+        style_map_json=assets["style_map"],
+        output_docx=out_docx,
+        doc_type="brs",
+        diagram_manifest_json=manifest_path,
+    )
+    # 2 BRS figures embedded (BF-TB-01 + PFD-TB-01)
+    assert summary["figures_emitted"] == 2
+    qa_w = lint_docx(out_docx)
+    assert qa_w["passed"], qa_w["violations"]
