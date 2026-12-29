@@ -41,6 +41,7 @@ from validate_json import validate_json_file  # noqa: E402
 RUNNER_DOC_TYPES = (
     "package",
     "brs",
+    "srs",
     "sds",
     "cover_page",
     "sds_sf_dfd_erd",
@@ -65,6 +66,7 @@ def _resolve_naming(
     *,
     sds_prefix: str | None = None,
     brs_prefix: str | None = None,
+    srs_prefix: str | None = None,
     jilid: str | None = None,
     date_str: str | None = None,
     version_override: str | None = None,
@@ -74,6 +76,7 @@ def _resolve_naming(
 
     resolved_sds_prefix = sds_prefix or dn.get("sds_prefix") or "AGENSI_SISTEM_K_A"
     resolved_brs_prefix = brs_prefix or dn.get("brs_prefix") or resolved_sds_prefix
+    resolved_srs_prefix = srs_prefix or dn.get("srs_prefix") or resolved_sds_prefix
     resolved_jilid = str(jilid if jilid is not None else dn.get("jilid", "1"))
     resolved_ver = str(version_override or dn.get("version") or meta.get("version") or "1.0")
 
@@ -99,6 +102,7 @@ def _resolve_naming(
     return {
         "sds_prefix": resolved_sds_prefix,
         "brs_prefix": resolved_brs_prefix,
+        "srs_prefix": resolved_srs_prefix,
         "jilid": resolved_jilid,
         "version": resolved_ver,
         "yyyymmdd": yyyymmdd,
@@ -176,6 +180,7 @@ def run_krisa_pipeline(
     prototypes_docx: Path | None = None,
     sds_prefix: str | None = None,
     brs_prefix: str | None = None,
+    srs_prefix: str | None = None,
     jilid: str | None = None,
     date_str: str | None = None,
     version_override: str | None = None,
@@ -222,6 +227,7 @@ def run_krisa_pipeline(
         data,
         sds_prefix=sds_prefix,
         brs_prefix=brs_prefix,
+        srs_prefix=srs_prefix,
         jilid=jilid,
         date_str=date_str,
         version_override=version_override,
@@ -236,6 +242,7 @@ def run_krisa_pipeline(
 
     previews_root = out_dir / "_previews"
     brs_dir = out_dir / "BRS"
+    srs_dir = out_dir / "SRS"
     sds_dir = out_dir / "SDS"
 
     docx_files: list[str] = []
@@ -274,6 +281,37 @@ def run_krisa_pipeline(
             check_style_fidelity=check_style_fidelity,
         )
         docx_files.append(str(brs_docx))
+        total_tables += csum["tables_emitted"]
+        total_figures += csum["figures_emitted"]
+
+    # --- SRS Deliverable (strictly separate SRS/ folder) ---
+    if doc_type in ("package", "srs") and any(
+        k in data for k in ("srs_module", "sds_actor_mapping", "sds_usecase", "sds_erd")
+    ):
+        srs_drawio = srs_dir / f"{naming['yyyymmdd']}_SRS_{naming['mxx']}_v{naming['version']}.drawio"
+        srs_dsum, srs_manifest, srs_pngs = _generate_and_qa_drawio(
+            input_json=input_json,
+            drawio_path=srs_drawio,
+            scope="srs",
+            preview_dir=previews_root / "srs",
+            cli=cli,
+        )
+        drawio_files.append(str(srs_drawio))
+        total_pages += srs_dsum["page_count"]
+        total_pngs += srs_pngs
+
+        srs_docx = srs_dir / f"{naming['srs_prefix']}_SRS_{naming['mxx']}_v{naming['version']}.docx"
+        csum = _compile_and_qa_docx(
+            input_json=input_json,
+            master_path=master_path,
+            protos_path=protos_path,
+            style_map_path=style_map_path,
+            output_docx=srs_docx,
+            doc_type="srs",
+            manifest_path=srs_manifest,
+            check_style_fidelity=check_style_fidelity,
+        )
+        docx_files.append(str(srs_docx))
         total_tables += csum["tables_emitted"]
         total_figures += csum["figures_emitted"]
 
@@ -390,17 +428,18 @@ def main(argv: list[str] | None = None) -> int:
         "--doc-type",
         choices=RUNNER_DOC_TYPES,
         default="package",
-        help="Deliverable mode: package (default: BRS + SDS 01-04), brs, sds, cover_page, sds_sf_dfd_erd, sds_ui, sds_senario, or legacy full.",
+        help="Deliverable mode: package (default: BRS + SRS + SDS 01-04), brs, srs, sds, cover_page, sds_sf_dfd_erd, sds_ui, sds_senario, or legacy full.",
     )
     parser.add_argument(
         "--out-dir",
         default="workspace/out",
-        help="Output directory for BRS/ and SDS/ deliverables.",
+        help="Output directory for BRS/, SRS/, and SDS/ deliverables.",
     )
     parser.add_argument("--template", help="Optional custom agency master .docx template.")
     parser.add_argument("--prototypes", help="Optional custom agency prototypes .docx file.")
     parser.add_argument("--sds-prefix", help="Override doc_naming.sds_prefix (e.g. AGENSI_SISTEM_K_A).")
     parser.add_argument("--brs-prefix", help="Override doc_naming.brs_prefix (defaults to sds_prefix).")
+    parser.add_argument("--srs-prefix", help="Override doc_naming.srs_prefix (defaults to sds_prefix).")
     parser.add_argument("--jilid", help="Override doc_naming.jilid (default: 1).")
     parser.add_argument("--date", help="Override doc_naming.date (YYYY-MM-DD).")
     parser.add_argument("--version", help="Override doc_naming.version (e.g. 1.0).")
@@ -416,6 +455,7 @@ def main(argv: list[str] | None = None) -> int:
             prototypes_docx=Path(args.prototypes) if args.prototypes else None,
             sds_prefix=args.sds_prefix,
             brs_prefix=args.brs_prefix,
+            srs_prefix=args.srs_prefix,
             jilid=args.jilid,
             date_str=args.date,
             version_override=args.version,

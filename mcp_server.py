@@ -59,7 +59,7 @@ def validate_json(
 
 @mcp.tool()
 def generate_drawio(input_json: str, output_drawio: str, scope: str = "all") -> dict[str, Any]:
-    """Generate deterministic multi-page KRISA .drawio XML (scope: brs, sds, or all)."""
+    """Generate deterministic multi-page KRISA .drawio XML (scope: brs, srs, sds, or all)."""
     return generate_drawio_from_json(Path(input_json), Path(output_drawio), scope=scope)
 
 
@@ -85,7 +85,7 @@ def export_drawio(
 def qa_drawio(
     drawio_path: str, source_json_path: str | None = None, scope: str = "all"
 ) -> dict[str, Any]:
-    """Run hard structural & geometric QA gates on a KRISA .drawio file (scope: brs, sds, or all)."""
+    """Run hard structural & geometric QA gates on a KRISA .drawio file (scope: brs, srs, sds, or all)."""
     return lint_drawio(
         Path(drawio_path),
         Path(source_json_path) if source_json_path else None,
@@ -100,10 +100,10 @@ def compile_docx(
     prototypes_docx: str,
     style_map_json: str,
     output_docx: str,
-    doc_type: str = "full",
+    doc_type: str = "srs",
     diagram_manifest_json: str | None = None,
 ) -> dict[str, Any]:
-    """Compile validated KRISA JSON into .docx by cloning locked OOXML prototypes."""
+    """Compile validated KRISA JSON into .docx (doc_type: brs, srs, cover_page, sds_sf_dfd_erd, sds_ui, sds_senario, full)."""
     return compile_krisa_docx(
         input_json=Path(input_json),
         master_docx=Path(master_docx),

@@ -1090,6 +1090,86 @@ def build_sample_prototypes(output_path: Path) -> None:
         ),
     )
 
+    # 13. SRS Jadual Notasi (3-col: Bil. | Notasi / Simbol | Keterangan)
+    not_w = [720, 2600, 5697]
+    _insert_proto(
+        "srs_notasi",
+        _make_proto_table(
+            not_w,
+            [
+                _make_row(
+                    [
+                        _make_cell("Bil.", not_w[0], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                        _make_cell("Notasi / Simbol", not_w[1], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                        _make_cell("Keterangan", not_w[2], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                    ],
+                    is_header=True,
+                ),
+                _make_row(
+                    [
+                        _make_cell("-", not_w[0], "JadualList", p_align="center"),
+                        _make_cell("-", not_w[1], "JadualList"),
+                        _make_cell("-", not_w[2], "JadualList"),
+                    ]
+                ),
+            ],
+        ),
+    )
+
+    # 14. SRS Senarai Aktor Sistem (3-col: Bil. | Aktor Sistem | Keterangan)
+    sa_w = [720, 2800, 5497]
+    _insert_proto(
+        "srs_senarai_aktor",
+        _make_proto_table(
+            sa_w,
+            [
+                _make_row(
+                    [
+                        _make_cell("Bil.", sa_w[0], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                        _make_cell("Aktor Sistem", sa_w[1], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                        _make_cell("Keterangan", sa_w[2], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                    ],
+                    is_header=True,
+                ),
+                _make_row(
+                    [
+                        _make_cell("-", sa_w[0], "JadualList", p_align="center"),
+                        _make_cell("-", sa_w[1], "JadualList"),
+                        _make_cell("-", sa_w[2], "JadualList"),
+                    ]
+                ),
+            ],
+        ),
+    )
+
+    # 15. SRS Keterangan Use Case (4-col: Bil. | ID Use Case | Nama Use Case | Keterangan)
+    kuc_w = [720, 1750, 2650, 3897]
+    _insert_proto(
+        "srs_keterangan_usecase",
+        _make_proto_table(
+            kuc_w,
+            [
+                _make_row(
+                    [
+                        _make_cell("Bil.", kuc_w[0], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                        _make_cell("ID Use Case", kuc_w[1], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                        _make_cell("Nama Use Case", kuc_w[2], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                        _make_cell("Keterangan", kuc_w[3], "JadualHeader", fill_hex=NAVY_FILL, v_align="center", p_align="center"),
+                    ],
+                    is_header=True,
+                ),
+                _make_row(
+                    [
+                        _make_cell("-", kuc_w[0], "JadualList", p_align="center"),
+                        _make_cell("-", kuc_w[1], "JadualList", p_align="center"),
+                        _make_cell("-", kuc_w[2], "JadualList"),
+                        _make_cell("-", kuc_w[3], "JadualList"),
+                    ]
+                ),
+            ],
+        ),
+    )
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(output_path))
 

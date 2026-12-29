@@ -298,10 +298,33 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
     tbl_idx = 0
     sec_idx = 0
     body_headings_lower: list[str] = []
+    seen_seq_nums: dict[str, list[int]] = {"Rajah": [], "Jadual": []}
+    pending_entity_name: str | None = None
 
     for child in body:
         if child.tag == _w("p"):
             _check_paragraph(child, f"body.p[{body_p_idx}]")
+            p_txt = _p_text(child)
+            # Gate: Unique sequential Rajah / Jadual SEQ numbers
+            if _has_seq_field(child):
+                m_seq = re.match(r"^(Rajah|Jadual)\s+(\d+)\b", p_txt, re.IGNORECASE)
+                if m_seq:
+                    kind = "Rajah" if m_seq.group(1).lower() == "rajah" else "Jadual"
+                    num = int(m_seq.group(2))
+                    if num in seen_seq_nums[kind]:
+                        violations.append(
+                            {
+                                "gate": "UNIQUE_SEQ_NUMBERS",
+                                "location": f"body.p[{body_p_idx}]",
+                                "detail": f"Duplicate {kind} sequence number '{num}' detected.",
+                                "snippet": p_txt[:80],
+                            }
+                        )
+                    seen_seq_nums[kind].append(num)
+            # Track Entiti <nama_jadual> headings for entity-to-table parity
+            m_ent = re.match(r"^Entiti\s+([a-z0-9_]+)$", p_txt)
+            if m_ent:
+                pending_entity_name = m_ent.group(1)
             if check_style_fidelity and sect_dims:
                 avail_w_tw, avail_h_tw, is_land = sect_dims[min(sec_idx, len(sect_dims) - 1)]
                 max_w_emu = avail_w_tw * EMU_PER_TWIP + 50 * EMU_PER_TWIP
@@ -386,6 +409,25 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
                     )
 
             rows = child.findall(_w("tr"))
+            if check_style_fidelity and pending_entity_name is not None and rows:
+                r0_cells = [
+                    " ".join(_p_text(p) for p in tc.findall(_w("p"))).strip()
+                    for tc in rows[0].findall(_w("tc"))
+                ]
+                if len(r0_cells) >= 2 and r0_cells[0].lower() == "nama jadual":
+                    if r0_cells[1] != pending_entity_name:
+                        violations.append(
+                            {
+                                "gate": "ENTITY_TABLE_PARITY",
+                                "location": f"table[{tbl_idx}].row[0]",
+                                "detail": (
+                                    f"Entity heading 'Entiti {pending_entity_name}' does not match "
+                                    f"Nama Jadual cell '{r0_cells[1]}'."
+                                ),
+                                "snippet": r0_cells[1],
+                            }
+                        )
+                    pending_entity_name = None
             if check_style_fidelity and rows:
                 r0_texts = [
                     " ".join(_p_text(p) for p in tc.findall(_w("p"))).strip()

@@ -70,12 +70,13 @@ Draft a validated KRISA module JSON in Bahasa Melayu (DBP) from the details belo
 
 ### Deliverable Modes (`--doc-type`)
 
-> **Official Separation Rule:** BRS, SDS (split into `01`–`04`), and SRS are **never** combined into one `.docx` file by default. Any future SRS deliverable must also go into its own standalone `SRS/` folder. *(Note: `DRCF_{MXX}.xls` is an external review tracker spreadsheet outside the Word compiler scope.)*
+> **Official Separation Rule:** BRS, SRS, and SDS (split into `01`–`04`) are **never** combined into one `.docx` file by default — each deliverable is generated in its own `BRS/`, `SRS/`, and `SDS/` folder. *(Note: `DRCF_{MXX}.xls` is an external review tracker spreadsheet outside the Word compiler scope.)*
 
 | `--doc-type` | Deliverable Scope | Page Layout |
 | --- | --- | --- |
-| `package` *(default)* | Outputs separate `BRS/` (1 `.docx` + BRS `.drawio`) and `SDS/` (`01` CoverPage, `02` SF/DFD/ERD, `03` UI Pemetaan, `04` Senario + SDS `.drawio`) | Portrait / Portrait → Landscape per doc |
+| `package` *(default)* | Outputs separate `BRS/` (1 `.docx` + BRS `.drawio`), `SRS/` (1 `.docx` + SRS `.drawio`), and `SDS/` (`01` CoverPage, `02` SF/DFD/ERD, `03` UI Pemetaan, `04` Senario + SDS `.drawio`) | Portrait / Portrait → Landscape per doc |
 | `brs` | `BRS/` folder only (`BRS .docx` + `BF-`/`PFD-` `.drawio`) | A4 Portrait |
+| `srs` | `SRS/` folder only (`{srs_prefix}_SRS_{MXX}_v{ver}.docx` + `SF-`/`UC-`/`ERD` `.drawio`) | Portrait → Landscape |
 | `sds` | `SDS/` folder only (`01`–`04` `.docx` + `SF-`/`DFD-`/`UC-` `.drawio`) | Portrait → Landscape |
 | `cover_page` / `sds_sf_dfd_erd` / `sds_ui` / `sds_senario` | Single standalone SDS `.docx` | Matches section layout |
 
@@ -86,6 +87,9 @@ workspace/out/
 ├── BRS/
 │   ├── AGENSI_SISTEM_K-A_BRS_JILID 1_v1.0_MODUL 1_261229.docx
 │   └── M01 - Pengurusan Tempahan Bilik V1.0 20261229.drawio
+├── SRS/
+│   ├── AGENSI_SISTEM_K_A_SRS_M01_v1.0.docx
+│   └── 20261229_SRS_M01_v1.0.drawio
 └── SDS/
     ├── 01 20261229_CoverPage_M01.docx
     ├── 02 20261229_AGENSI_SISTEM_K_A_SDS_M01_SF_DFD_ERD_v1.0.docx

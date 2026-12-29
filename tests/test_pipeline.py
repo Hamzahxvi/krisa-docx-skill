@@ -527,6 +527,7 @@ def test_package_mode_outputs_exact_separate_brs_and_sds_tree(
 
     expected_docx = [
         out_dir / "BRS" / "AGENSI_SISTEM_K-A_BRS_JILID 2_v1.0_MODUL 6_261229.docx",
+        out_dir / "SRS" / "AGENSI_SISTEM_K_A_SRS_M06_v1.0.docx",
         out_dir / "SDS" / "01 20261229_CoverPage_M06.docx",
         out_dir / "SDS" / "02 20261229_AGENSI_SISTEM_K_A_SDS_M06_SF_DFD_ERD_v1.0.docx",
         out_dir / "SDS" / "03 20261229_AGENSI_SISTEM_K_A_SDS_M06_UI_Pemetaan_v1.0.docx",
@@ -534,17 +535,18 @@ def test_package_mode_outputs_exact_separate_brs_and_sds_tree(
     ]
     expected_drawio = [
         out_dir / "BRS" / "M06 - Pengurusan Tempahan Bilik V1.0 20261229.drawio",
+        out_dir / "SRS" / "20261229_SRS_M06_v1.0.drawio",
         out_dir / "SDS" / "20261229_DFD_M06_v1.0.drawio",
     ]
 
-    assert len(summary["docx_files"]) == 5
-    assert len(summary["drawio_files"]) == 2
+    assert len(summary["docx_files"]) == 6
+    assert len(summary["drawio_files"]) == 3
     for p in expected_docx:
         assert p.is_file(), f"Missing expected DOCX: {p}"
         qa = lint_docx(p)
         assert qa["passed"], f"{p.name}: {qa['violations']}"
 
-    for p, scope in zip(expected_drawio, ("brs", "sds")):
+    for p, scope in zip(expected_drawio, ("brs", "srs", "sds")):
         assert p.is_file(), f"Missing expected DRAWIO: {p}"
         qa = lint_drawio(p, mod_json, scope=scope)
         assert qa["passed"], f"{p.name} ({scope}): {qa['violations']}"
@@ -684,5 +686,56 @@ def test_v112_image_natural_size_cap_and_qa_height_overflow_gate(tmp_path: Path)
     assert not qa_fail["passed"]
     gates = {v["gate"] for v in qa_fail["violations"]}
     assert "IMAGE_HEIGHT_OVERFLOW" in gates, qa_fail["violations"]
+
+
+def test_v120_srs_mode_outputs_separate_deliverable_and_qa_gates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1.2.0: --doc-type srs emits SRS/{prefix}_SRS_{MXX}_v{ver}.docx + kamus data + 0 QA violations."""
+    root_scripts = REPO_ROOT / "scripts"
+    if str(root_scripts) not in sys.path:
+        sys.path.insert(0, str(root_scripts))
+    import run_krisa  # noqa: E402
+
+    monkeypatch.setattr(run_krisa, "detect_drawio_cli", lambda: None)
+
+    out_dir = tmp_path / "srs_only"
+    summary = run_krisa.run_krisa_pipeline(
+        input_json=SAMPLE_MODULE,
+        doc_type="srs",
+        out_dir=out_dir,
+        srs_prefix="AGENSI_SISTEM_K_A",
+        date_str="2026-12-29",
+        version_override="1.2",
+    )
+
+    srs_docx = out_dir / "SRS" / "AGENSI_SISTEM_K_A_SRS_M01_v1.2.docx"
+    srs_drawio = out_dir / "SRS" / "20261229_SRS_M01_v1.2.drawio"
+    assert srs_docx.is_file()
+    assert srs_drawio.is_file()
+    assert not (out_dir / "BRS").exists()
+    assert not (out_dir / "SDS").exists()
+    assert len(summary["docx_files"]) == 1
+
+    qa_w = lint_docx(srs_docx)
+    assert qa_w["passed"], qa_w["violations"]
+    qa_d = lint_drawio(srs_drawio, SAMPLE_MODULE, scope="srs")
+    assert qa_d["passed"], qa_d["violations"]
+
+    # Confirm all 6 SRS sections + Kamus Data entities exist in document.xml
+    with zipfile.ZipFile(srs_docx, "r") as zf:
+        doc_text = etree.tostring(etree.fromstring(zf.read("word/document.xml")), method="text", encoding="unicode")
+    for expected_heading in (
+        "1 TUJUAN MODUL",
+        "2 PEMODELAN FUNGSI SISTEM",
+        "3 SENARAI AKTOR SISTEM",
+        "4 PEMODELAN USE CASE",
+        "5 PEMODELAN MAKLUMAT",
+        "Lampiran 1: ERD Modul",
+        "Entiti tbl_bilik",
+        "Entiti tbl_tempahan",
+    ):
+        assert expected_heading in doc_text, f"Missing SRS heading/entity: {expected_heading}"
+
 
 

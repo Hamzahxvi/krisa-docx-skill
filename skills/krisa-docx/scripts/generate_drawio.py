@@ -1126,15 +1126,213 @@ def _build_usecase_page(section: dict[str, Any], meta: dict[str, Any]) -> etree.
     return cb.diagram
 
 
+def _build_sf_submodule_page(grp: dict[str, Any]) -> etree._Element:
+    """Per-submodule SF-* hierarchy page (used in SRS Section 2)."""
+    bw = 140
+    side_offset = 44
+    v_gap = 22
+    pad = 24
+
+    grp_id = grp["group_sf_id"]
+    grp_title = grp["group_title"]
+    rows = grp.get("rows", [])
+
+    top_h = _dynamic_box_height(f"{grp_id}\n{grp_title}", bw, 70, font_size=11)
+    y_cur = pad + top_h + 24
+    for r_i, row in enumerate(rows):
+        rh = _dynamic_box_height(f"{row['sf_id']}\n{row['nama_transaksi']}", bw, 70, font_size=11)
+        y_cur += rh + (v_gap if r_i + 1 < len(rows) else 0)
+
+    frame_w = pad * 2 + bw + side_offset
+    frame_h = y_cur + pad
+    canvas_w = frame_w + 32
+    canvas_h = frame_h + 32
+
+    cb = _CellBuilder(
+        diagram_id=grp_id,
+        diagram_name=f"Hierarki Submodul {grp_id} {grp_title}",
+        width=canvas_w,
+        height=canvas_h,
+    )
+    frame_style = "rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
+    frame_id = cb.add_vertex("", frame_style, 16, 16, frame_w, frame_h)
+
+    node_style = (
+        "rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
+        "fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;"
+    )
+    side_tree_edge = (
+        "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
+        "exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
+        "endArrow=none;strokeColor=#000000;strokeWidth=1;"
+    )
+
+    grp_cid = cb.add_vertex(
+        f"<b>{html.escape(grp_id)}</b><br>{html.escape(grp_title)}",
+        node_style,
+        pad,
+        pad,
+        bw,
+        top_h,
+        parent=frame_id,
+    )
+    ly = pad + top_h + 24
+    for row in rows:
+        rh = _dynamic_box_height(f"{row['sf_id']}\n{row['nama_transaksi']}", bw, 70, font_size=11)
+        leaf_cid = cb.add_vertex(
+            f"<b>{html.escape(row['sf_id'])}</b><br>{html.escape(row['nama_transaksi'])}",
+            node_style,
+            pad + side_offset,
+            ly,
+            bw,
+            rh,
+            parent=frame_id,
+        )
+        cb.add_edge(grp_cid, leaf_cid, style=side_tree_edge, parent=frame_id)
+        ly += rh + v_gap
+    return cb.diagram
+
+
+def _build_erd_module_page(
+    erd_section: dict[str, Any], meta: dict[str, Any]
+) -> etree._Element:
+    """Generate a clean, collision-free KRISA ERD Modul diagram (ERD_MODULE)."""
+    entities = erd_section.get("entities", [])
+    mod_id = meta.get("module_id", "M01")
+    mod_name = meta.get("module_name", "Modul Sistem")
+
+    box_w = 240
+    header_h = 28
+    line_h = 18
+    col_gap = 120
+    row_gap = 64
+    pad = 28
+    cols_per_row = min(3, max(1, len(entities)))
+
+    ent_heights: list[int] = []
+    ent_bodies: list[str] = []
+    for ent in entities:
+        attrs = ent.get("attributes", [])
+        lines = [html.escape(f"{a['nama']} : {a['format']}") for a in attrs]
+        ent_bodies.append("<br>".join(lines))
+        ent_heights.append(header_h + max(48, len(attrs) * line_h + 28))
+
+    num_rows = (len(entities) + cols_per_row - 1) // cols_per_row if entities else 1
+    row_max_h: list[int] = []
+    for r in range(num_rows):
+        chunk = ent_heights[r * cols_per_row : (r + 1) * cols_per_row]
+        row_max_h.append(max(chunk, default=100))
+
+    title_h = 28
+    frame_w = pad * 2 + cols_per_row * box_w + max(0, cols_per_row - 1) * col_gap
+    frame_h = pad + title_h + 16 + sum(row_max_h) + max(0, num_rows - 1) * row_gap + pad
+    canvas_w = frame_w + 32
+    canvas_h = frame_h + 32
+
+    cb = _CellBuilder(
+        diagram_id="ERD_MODULE",
+        diagram_name=f"ERD Modul {mod_id}: {mod_name}",
+        width=canvas_w,
+        height=canvas_h,
+    )
+    frame_style = "rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;"
+    frame_id = cb.add_vertex("", frame_style, 16, 16, frame_w, frame_h)
+
+    title_style = (
+        "text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;"
+        "fontFamily=Helvetica;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;"
+    )
+    cb.add_vertex(
+        f"<b>ERD Modul {html.escape(mod_id)}: {html.escape(mod_name)}</b>",
+        title_style,
+        pad,
+        pad - 4,
+        frame_w - pad * 2,
+        title_h,
+        parent=frame_id,
+    )
+
+    ent_style = (
+        "shape=swimlane;startSize=28;collapsible=0;foldable=0;fillColor=#FFFFFF;"
+        "strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;fontStyle=1;html=1;"
+    )
+    body_style = (
+        "text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;"
+        "fontFamily=Helvetica;fontSize=10;strokeColor=none;fillColor=none;"
+    )
+
+    ent_cells: dict[str, tuple[str, int, int, int, int]] = {}
+    y_cur = pad + title_h + 16
+    for r in range(num_rows):
+        for c in range(cols_per_row):
+            idx = r * cols_per_row + c
+            if idx >= len(entities):
+                break
+            ent = entities[idx]
+            ex = pad + c * (box_w + col_gap)
+            eh = ent_heights[idx]
+            eid = cb.add_vertex(
+                html.escape(ent["nama_jadual"]),
+                ent_style,
+                ex,
+                y_cur,
+                box_w,
+                eh,
+                parent=frame_id,
+            )
+            cb.add_vertex(
+                ent_bodies[idx],
+                body_style,
+                10,
+                header_h + 10,
+                box_w - 20,
+                eh - header_h - 20,
+                parent=eid,
+            )
+            ent_cells[ent["nama_jadual"]] = (eid, ex, y_cur, box_w, eh)
+        y_cur += row_max_h[r] + row_gap
+
+    # Connect FK* / FK° references cleanly between entities
+    erd_edge_style = (
+        "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
+        "endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;strokeColor=#000000;strokeWidth=1;"
+        "fontFamily=Helvetica;fontSize=10;labelBackgroundColor=default;"
+    )
+    seen_pairs: set[tuple[str, str]] = set()
+    for ent in entities:
+        child_tbl = ent["nama_jadual"]
+        for attr in ent.get("attributes", []):
+            aname = attr.get("nama", "")
+            if not (aname.startswith("FK*") or aname.startswith("FK°")):
+                continue
+            ket = attr.get("keterangan", "")
+            target_tbl: str | None = None
+            for cand in ent_cells:
+                if cand != child_tbl and cand in ket:
+                    target_tbl = cand
+                    break
+            if target_tbl and (target_tbl, child_tbl) not in seen_pairs:
+                seen_pairs.add((target_tbl, child_tbl))
+                p_cid, px, py, pw, ph = ent_cells[target_tbl]
+                c_cid, cx, cy, cw, ch = ent_cells[child_tbl]
+                going_right = cx >= px
+                ex_port = "1" if going_right else "0"
+                en_port = "0" if going_right else "1"
+                st = f"{erd_edge_style}exitX={ex_port};exitY=0.5;entryX={en_port};entryY=0.5;"
+                cb.add_edge(p_cid, c_cid, value="1..*", style=st, parent=frame_id)
+
+    return cb.diagram
+
+
 def generate_drawio_from_json(
     input_json: Path,
     output_drawio: Path,
     *,
     scope: str = "all",
 ) -> dict[str, Any]:
-    """Generate a collision-free multi-page KRISA .drawio file scoped to brs, sds, or all."""
-    if scope not in ("brs", "sds", "all"):
-        raise ValueError(f"Invalid scope '{scope}'. Choose from ('brs', 'sds', 'all').")
+    """Generate a collision-free multi-page KRISA .drawio file scoped to brs, sds, srs, or all."""
+    if scope not in ("brs", "sds", "srs", "all"):
+        raise ValueError(f"Invalid scope '{scope}'. Choose from ('brs', 'sds', 'srs', 'all').")
     input_json = Path(input_json)
     output_drawio = Path(output_drawio)
     data = json.loads(input_json.read_text(encoding="utf-8"))
@@ -1151,13 +1349,20 @@ def generate_drawio_from_json(
             mxfile.append(pfd_diag)
             pages.append({"id": pfd_diag.get("id", ""), "name": pfd_diag.get("name", ""), "kind": "pfd_swimlane"})
 
-    if scope in ("sds", "all"):
+    if scope in ("sds", "srs", "all"):
         if "sds_actor_mapping" in data:
             diag = _build_sf_hierarchy_page(data["sds_actor_mapping"])
             mxfile.append(diag)
             pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "sf_hierarchy"})
+            if scope == "srs":
+                for grp in data["sds_actor_mapping"].get("groups", []):
+                    sub_diag = _build_sf_submodule_page(grp)
+                    mxfile.append(sub_diag)
+                    pages.append(
+                        {"id": sub_diag.get("id", ""), "name": sub_diag.get("name", ""), "kind": "sf_submodule"}
+                    )
 
-        if "sds_dfd" in data:
+        if scope in ("sds", "all") and "sds_dfd" in data:
             for dfd_diag in data["sds_dfd"].get("diagrams", []):
                 diag = _build_dfd_page(dfd_diag)
                 mxfile.append(diag)
@@ -1167,6 +1372,11 @@ def generate_drawio_from_json(
             diag = _build_usecase_page(data["sds_usecase"], meta)
             mxfile.append(diag)
             pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "usecase"})
+
+        if scope == "srs" and "sds_erd" in data and data["sds_erd"].get("entities"):
+            erd_diag = _build_erd_module_page(data["sds_erd"], meta)
+            mxfile.append(erd_diag)
+            pages.append({"id": erd_diag.get("id", ""), "name": erd_diag.get("name", ""), "kind": "erd"})
 
     output_drawio.parent.mkdir(parents=True, exist_ok=True)
     xml_bytes = etree.tostring(mxfile, xml_declaration=True, encoding="UTF-8", pretty_print=True)
@@ -1182,15 +1392,15 @@ def generate_drawio_from_json(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Generate collision-free multi-page KRISA BRS & SDS .drawio XML from validated JSON."
+        description="Generate collision-free multi-page KRISA BRS, SRS & SDS .drawio XML from validated JSON."
     )
     parser.add_argument("--input", required=True, help="Path to validated KRISA module JSON.")
     parser.add_argument("--output", required=True, help="Path to output .drawio file.")
     parser.add_argument(
         "--scope",
-        choices=("brs", "sds", "all"),
+        choices=("brs", "sds", "srs", "all"),
         default="all",
-        help="Diagram scope: 'brs' (BF/PFD), 'sds' (SF/DFD/UC), or 'all' (default).",
+        help="Diagram scope: 'brs' (BF/PFD), 'sds' (SF/DFD/UC), 'srs' (SF/UC/ERD), or 'all' (default).",
     )
     parser.add_argument("--json", action="store_true", help="Emit JSON summary.")
     args = parser.parse_args(argv)

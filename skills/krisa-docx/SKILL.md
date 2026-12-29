@@ -17,6 +17,7 @@ Always read `references/krisa-conventions.md` first for ID prefixes, ERD prefix 
 
 - Style mapping: `references/style_map.schema.json`
 - BRS Definisi Aktiviti Fungsi Bisnes (4-col vertical form): `references/brs_activity.schema.json`
+- SRS Spesifikasi Keperluan Sistem (optional enrichment): `references/srs_module.schema.json`
 - SDS Pemadanan Aktor & Hierarki Fungsi (`SF-`): `references/sds_actor_mapping.schema.json`
 - SDS Definisi Aliran Data (12-col DFD): `references/sds_dfd.schema.json`
 - SDS Skema Logikal / Definisi Entiti (6-col ERD): `references/sds_erd.schema.json`
@@ -26,7 +27,7 @@ Always read `references/krisa-conventions.md` first for ID prefixes, ERD prefix 
 
 ## Primary 1-Command Workflow (Recommended)
 
-**Deliverable Separation Rule:** NEVER combine BRS, SDS, and SRS into a single `.docx` file. Always default to `--doc-type package` (or separate `brs` / `sds` runs) so BRS and SDS (split into `01`–`04`) are emitted into their own `BRS/` and `SDS/` folders with scoped BRS and SDS `.drawio` files. Any future SRS deliverable must also be placed in its own standalone `SRS/` folder.
+**Deliverable Separation Rule:** NEVER combine BRS, SRS, and SDS into a single `.docx` file. Always default to `--doc-type package` (or separate `brs` / `srs` / `sds` runs) so BRS, SRS, and SDS (split into `01`–`04`) are emitted into their own `BRS/`, `SRS/`, and `SDS/` folders with scoped `.drawio` files.
 
 After drafting your module JSON (`workspace/<module>.json`), run the single-command package runner:
 
@@ -34,7 +35,7 @@ After drafting your module JSON (`workspace/<module>.json`), run the single-comm
 python scripts/run_krisa.py workspace/<module>.json --out-dir workspace/out
 ```
 
-Optional flags: `--doc-type package|brs|sds|cover_page|sds_sf_dfd_erd|sds_ui|sds_senario`, `--sds-prefix <PREFIX>`, `--brs-prefix <PREFIX>`, `--jilid <N>`, `--date YYYY-MM-DD`, `--version <VER>`, and `--template <path/to/agency_master.docx>`. Legacy `--doc-type full` is deprecated and opt-in only.
+Optional flags: `--doc-type package|brs|srs|sds|cover_page|sds_sf_dfd_erd|sds_ui|sds_senario`, `--sds-prefix <PREFIX>`, `--brs-prefix <PREFIX>`, `--srs-prefix <PREFIX>`, `--jilid <N>`, `--date YYYY-MM-DD`, `--version <VER>`, and `--template <path/to/agency_master.docx>`. Legacy `--doc-type full` is deprecated and opt-in only.
 
 ## Step-by-Step Pipeline (Manual / Granular Mode)
 

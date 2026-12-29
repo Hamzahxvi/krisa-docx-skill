@@ -25,6 +25,7 @@ REFERENCES_DIR = SCRIPTS_DIR.parent / "references"
 SCHEMA_FILES = {
     "style_map": "style_map.schema.json",
     "brs_activity": "brs_activity.schema.json",
+    "srs_module": "srs_module.schema.json",
     "sds_actor_mapping": "sds_actor_mapping.schema.json",
     "sds_dfd": "sds_dfd.schema.json",
     "sds_erd": "sds_erd.schema.json",
@@ -486,6 +487,48 @@ def validate_krisa_data(
     # 7. Canonical ID->Name & Canonical Actor Locks
     canonical_registry = _check_canonical_id_names(bundle, errors)
     _check_canonical_actors(bundle, errors)
+
+    # 7b. SRS Module validation (if srs_module block is present)
+    if section is None and isinstance(data.get("srs_module"), dict):
+        srs_mod = data["srs_module"]
+        _validate_schema("srs_module", srs_mod, errors)
+        sf_re = _make_id_regex(prefixes["SF"])
+        known_sf_groups = {
+            g.get("group_sf_id")
+            for g in (data.get("sds_actor_mapping") or {}).get("groups", [])
+            if g.get("group_sf_id")
+        }
+        for s_idx, sm in enumerate((srs_mod.get("tujuan_modul") or {}).get("submodul", [])):
+            sid = sm.get("sf_id", "")
+            if sid and not sf_re.match(sid):
+                errors.append(
+                    f"[ID:SF] srs_module.tujuan_modul.submodul[{s_idx}].sf_id '{sid}' "
+                    f"does not match '{prefixes['SF']}*'."
+                )
+            if known_sf_groups and sid and sid not in known_sf_groups:
+                errors.append(
+                    f"[TRACE:SRS->SF] srs_module.tujuan_modul.submodul[{s_idx}].sf_id '{sid}' "
+                    f"not found in sds_actor_mapping groups {sorted(known_sf_groups)}."
+                )
+        if not allow_missing_images and srs_mod.get("erd_diagram_path"):
+            if not _resolve_image_exists(srs_mod["erd_diagram_path"], base_dir):
+                errors.append(
+                    f"[IMG:srs_module] erd_diagram_path '{srs_mod['erd_diagram_path']}' not found on disk."
+                )
+
+    # 7c. Entity-to-table parity: every DFD data_store name must exist in sds_erd entities
+    if section is None and isinstance(data.get("sds_dfd"), dict) and isinstance(data.get("sds_erd"), dict):
+        erd_tables = {e.get("nama_jadual") for e in data["sds_erd"].get("entities", []) if e.get("nama_jadual")}
+        for d_idx, diag in enumerate(data["sds_dfd"].get("diagrams", [])):
+            for f_idx, fl in enumerate(diag.get("flows", [])):
+                for side in ("sumber", "destinasi"):
+                    ep = fl.get(side) or {}
+                    if ep.get("type") == "data_store" and ep.get("name") and erd_tables:
+                        if ep["name"] not in erd_tables:
+                            errors.append(
+                                f"[TRACE:DFD->ERD] sds_dfd.diagrams[{d_idx}].flows[{f_idx}].{side}.name "
+                                f"'{ep['name']}' not found in sds_erd.entities ({sorted(erd_tables)})."
+                            )
 
     # 8. Bahasa Melayu DBP Linter Hook
     if check_dbp and section != "style_map":

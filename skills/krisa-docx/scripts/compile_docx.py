@@ -59,13 +59,17 @@ PROTOTYPE_KEYS = (
     "penghargaan",
     "brs_keterangan_fungsi",
     "brs_senarai_pengguna",
+    "srs_notasi",
+    "srs_senarai_aktor",
+    "srs_keterangan_usecase",
 )
 
-DOC_TYPES = ("cover_page", "brs", "sds_sf_dfd_erd", "sds_ui", "sds_senario", "full")
+DOC_TYPES = ("cover_page", "brs", "srs", "sds_sf_dfd_erd", "sds_ui", "sds_senario", "full")
 
 DOC_TYPE_TITLES = {
     "cover_page": "SPESIFIKASI REKA BENTUK SISTEM (SDS)",
     "brs": "SPESIFIKASI KEPERLUAN BISNES (BRS)",
+    "srs": "SPESIFIKASI KEPERLUAN SISTEM (SRS)",
     "sds_sf_dfd_erd": "SPESIFIKASI REKA BENTUK SISTEM (SDS) — FUNGSI SISTEM, DFD & SKEMA LOGIKAL",
     "sds_ui": "SPESIFIKASI REKA BENTUK SISTEM (SDS) — ANTARA MUKA PENGGUNA & PEMETAAN DATA",
     "sds_senario": "SPESIFIKASI REKA BENTUK SISTEM (SDS) — SENARIO USE CASE",
@@ -720,6 +724,24 @@ def _will_emit_figures(
     if doc_type in ("sds_senario", "full") and "sds_usecase" in data:
         uc_m, _ = _resolve_manifest_entry(manifest, "UC_DIAGRAM")
         if _exists(data["sds_usecase"].get("diagram_path") or uc_m):
+            return True
+    if doc_type == "srs":
+        if "sds_actor_mapping" in data:
+            am = data["sds_actor_mapping"]
+            sf_m, _ = _resolve_manifest_entry(manifest, am.get("root_sf_id", ""))
+            if _exists(am.get("diagram_path") or sf_m):
+                return True
+            for grp in am.get("groups", []):
+                gm, _ = _resolve_manifest_entry(manifest, grp.get("group_sf_id", ""))
+                if _exists(gm):
+                    return True
+        if "sds_usecase" in data:
+            uc_m, _ = _resolve_manifest_entry(manifest, "UC_DIAGRAM")
+            if _exists(data["sds_usecase"].get("diagram_path") or uc_m):
+                return True
+        srs_mod = data.get("srs_module") if isinstance(data.get("srs_module"), dict) else {}
+        erd_m, _ = _resolve_manifest_entry(manifest, "ERD_MODULE")
+        if _exists(srs_mod.get("erd_diagram_path") or (data.get("sds_erd") or {}).get("diagram_path") or erd_m):
             return True
     return False
 
@@ -1731,6 +1753,383 @@ def _compile_sds_usecase_section(
         _insert_before_sectpr(body, tbl)
 
 
+def _append_srs_notasi_table(
+    body: etree._Element,
+    proto_tbl: etree._Element,
+    items: list[dict[str, str]],
+    caption_text: str,
+    style_map: dict[str, str],
+    tbl_counter: list[int],
+) -> None:
+    tbl_counter[0] += 1
+    _insert_before_sectpr(
+        body,
+        _make_seq_caption("Jadual", "Jadual", tbl_counter[0], caption_text, style_map["caption_table"]),
+    )
+    tbl = copy.deepcopy(proto_tbl)
+    rows = tbl.findall(_w("tr"))
+    tpl = copy.deepcopy(rows[1])
+    for r in rows[1:]:
+        tbl.remove(r)
+    for idx, it in enumerate(items, start=1):
+        row = copy.deepcopy(tpl)
+        _set_row_values(row, [str(idx), it["simbol"], it["keterangan"]], style_map["table_text"])
+        tbl.append(row)
+    _insert_before_sectpr(body, tbl)
+
+
+def _compile_srs_document(
+    doc: Document,
+    body: etree._Element,
+    data: dict[str, Any],
+    prototypes: dict[str, etree._Element],
+    style_map: dict[str, str],
+    base_dir: Path,
+    manifest: dict[str, Any],
+    tbl_counter: list[int],
+    fig_counter: list[int],
+    switch_to_landscape_fn: Any,
+) -> list[str]:
+    """Compile standalone KRISA SRS (6 core sections + Lampiran 1 ERD Modul)."""
+    meta = data.get("module_meta", {})
+    mod_id = meta.get("module_id", "M01")
+    mod_name = meta.get("module_name", "Modul Sistem")
+    srs_mod = data.get("srs_module") if isinstance(data.get("srs_module"), dict) else {}
+    am = data.get("sds_actor_mapping") if isinstance(data.get("sds_actor_mapping"), dict) else {}
+    uc_sec = data.get("sds_usecase") if isinstance(data.get("sds_usecase"), dict) else {}
+    erd_sec = data.get("sds_erd") if isinstance(data.get("sds_erd"), dict) else {}
+    fm = data.get("front_matter") if isinstance(data.get("front_matter"), dict) else {}
+
+    compiled: list[str] = []
+
+    # 1. TUJUAN MODUL (Portrait)
+    _insert_before_sectpr(body, _make_paragraph("1 TUJUAN MODUL", style_map["heading_1"]))
+    tujuan = srs_mod.get("tujuan_modul") if isinstance(srs_mod.get("tujuan_modul"), dict) else {}
+    overview = tujuan.get("pengenalan") or (
+        f"Dokumen Spesifikasi Keperluan Sistem (SRS) ini memperincikan keperluan fungsian, aktor sistem, "
+        f"pemodelan use case, dan pemodelan maklumat bagi Modul {mod_id}: {mod_name}."
+    )
+    _insert_before_sectpr(body, _make_paragraph(overview, style_map["body_text"]))
+
+    submodul_list = tujuan.get("submodul")
+    if not submodul_list and am.get("groups"):
+        submodul_list = [
+            {
+                "sf_id": g["group_sf_id"],
+                "nama": g["group_title"],
+                "keterangan": f"Merangkumi {len(g.get('rows', []))} transaksi sistem di bawah {g['group_sf_id']}.",
+            }
+            for g in am.get("groups", [])
+        ]
+    if submodul_list:
+        _insert_before_sectpr(
+            body,
+            _make_paragraph(
+                f"Modul {mod_id}: {mod_name} merangkumi submodul berikut:",
+                style_map["body_text"],
+            ),
+        )
+        for s_idx, sm in enumerate(submodul_list, start=1):
+            _insert_before_sectpr(
+                body,
+                _make_paragraph(
+                    f"{s_idx}. {sm['sf_id']} {sm['nama']} — {sm['keterangan']}",
+                    style_map["body_text"],
+                ),
+            )
+    compiled.append("srs_tujuan_modul")
+
+    # 2. PEMODELAN FUNGSI SISTEM (Portrait)
+    _insert_before_sectpr(body, _make_paragraph("2 PEMODELAN FUNGSI SISTEM", style_map["heading_1"]))
+    _insert_before_sectpr(body, _make_paragraph("2.1 Penggunaan Notasi", style_map["heading_2"]))
+    notasi_sf = srs_mod.get("notasi_fungsi_sistem") or [
+        {"simbol": "Segi Empat Tepat Bucu Bulat", "keterangan": "Mewakili fungsi sistem, submodul, atau transaksi sistem (SF-*)."},
+        {"simbol": "Garis Penyambung Hierarki", "keterangan": "Menunjukkan hubungan struktur induk dan anak antara fungsi sistem."},
+        {"simbol": "Sempadan Bingkai", "keterangan": "Menunjukkan skop keseluruhan hierarki fungsi bagi modul sistem."},
+    ]
+    if "srs_notasi" in prototypes:
+        _append_srs_notasi_table(
+            body, prototypes["srs_notasi"], notasi_sf, "Notasi Pemodelan Fungsi Sistem", style_map, tbl_counter
+        )
+
+    _insert_before_sectpr(body, _make_paragraph("2.2 Hierarki Fungsi Sistem", style_map["heading_2"]))
+    if am:
+        root_sf_id = am.get("root_sf_id", "SF-MOD")
+        root_name = am.get("root_name", mod_name)
+        sf_m, sf_scale = _resolve_manifest_entry(manifest, root_sf_id)
+        sf_img = am.get("diagram_path") or sf_m
+        _append_optional_image(
+            doc,
+            body,
+            sf_img,
+            f"Hierarki Fungsi Sistem {root_sf_id} {root_name}",
+            base_dir,
+            style_map,
+            fig_counter,
+            landscape=False,
+            export_scale=sf_scale,
+        )
+        for g_idx, grp in enumerate(am.get("groups", []), start=1):
+            gid = grp["group_sf_id"]
+            gtitle = grp["group_title"]
+            _insert_before_sectpr(
+                body,
+                _make_paragraph(f"2.2.{g_idx} {gid} {gtitle}", style_map["heading_3"]),
+            )
+            gm, gscale = _resolve_manifest_entry(manifest, gid)
+            if gm:
+                _append_optional_image(
+                    doc,
+                    body,
+                    gm,
+                    f"Hierarki Submodul {gid} {gtitle}",
+                    base_dir,
+                    style_map,
+                    fig_counter,
+                    landscape=False,
+                    export_scale=gscale,
+                )
+            else:
+                _insert_before_sectpr(
+                    body,
+                    _make_paragraph(
+                        f"Submodul {gid} ({gtitle}) terdiri daripada fungsi transaksi yang dipetakan dalam Bahagian 3.",
+                        style_map["body_text"],
+                    ),
+                )
+    compiled.append("srs_pemodelan_fungsi")
+
+    # 3. SENARAI AKTOR SISTEM (Portrait)
+    _insert_before_sectpr(body, _make_paragraph("3 SENARAI AKTOR SISTEM", style_map["heading_1"]))
+    _insert_before_sectpr(body, _make_paragraph("3.1 Senarai Aktor Sistem", style_map["heading_2"]))
+    aktor_rows = srs_mod.get("senarai_aktor") or [
+        {"aktor": p.get("pengguna", "-"), "keterangan": p.get("tanggungjawab", "-")}
+        for p in fm.get("senarai_pengguna", [])
+    ]
+    if aktor_rows and "srs_senarai_aktor" in prototypes:
+        tbl_counter[0] += 1
+        _insert_before_sectpr(
+            body,
+            _make_seq_caption(
+                "Jadual", "Jadual", tbl_counter[0], f"Senarai Aktor Sistem {mod_name}", style_map["caption_table"]
+            ),
+        )
+        sa_tbl = copy.deepcopy(prototypes["srs_senarai_aktor"])
+        rows = sa_tbl.findall(_w("tr"))
+        tpl = copy.deepcopy(rows[1])
+        for r in rows[1:]:
+            sa_tbl.remove(r)
+        for idx, ak in enumerate(aktor_rows, start=1):
+            row = copy.deepcopy(tpl)
+            _set_row_values(row, [str(idx), ak["aktor"], ak["keterangan"]], style_map["table_text"])
+            sa_tbl.append(row)
+        _insert_before_sectpr(body, sa_tbl)
+
+    if am and "sds_actor_mapping" in prototypes:
+        _insert_before_sectpr(
+            body, _make_paragraph("3.2 Pemadanan Aktor Dengan Fungsi Sistem", style_map["heading_2"])
+        )
+        tbl_counter[0] += 1
+        _insert_before_sectpr(
+            body,
+            _make_seq_caption(
+                "Jadual",
+                "Jadual",
+                tbl_counter[0],
+                am.get("caption") or f"Pemadanan Aktor Dengan Fungsi Sistem {mod_name}",
+                style_map["caption_table"],
+            ),
+        )
+        am_tbl = copy.deepcopy(prototypes["sds_actor_mapping"])
+        rows = am_tbl.findall(_w("tr"))
+        grp_tpl = copy.deepcopy(rows[1])
+        row_tpl = copy.deepcopy(rows[2])
+        for r in rows[1:]:
+            am_tbl.remove(r)
+        divider_style = style_map.get("table_header_dark", style_map["table_header"])
+        seq = 0
+        for grp in am.get("groups", []):
+            g_row = copy.deepcopy(grp_tpl)
+            _set_row_values(g_row, [f"{grp['group_sf_id']} {grp['group_title']}"], divider_style)
+            am_tbl.append(g_row)
+            for item in grp.get("rows", []):
+                seq += 1
+                d_row = copy.deepcopy(row_tpl)
+                _set_row_values(
+                    d_row,
+                    [str(seq), item["sf_id"], item["nama_transaksi"], item["aktor_sistem"]],
+                    style_map["table_text"],
+                )
+                am_tbl.append(d_row)
+        _insert_before_sectpr(body, am_tbl)
+    compiled.append("srs_senarai_aktor")
+
+    # Switch Portrait -> Landscape for wide Use Case diagram, ERD, Kamus Data, and Lampiran 1 ERD
+    switch_to_landscape_fn()
+
+    # 4. PEMODELAN USE CASE (Landscape)
+    _insert_before_sectpr(body, _make_paragraph("4 PEMODELAN USE CASE", style_map["heading_1"]))
+    _insert_before_sectpr(body, _make_paragraph("4.1 Penggunaan Notasi", style_map["heading_2"]))
+    notasi_uc = srs_mod.get("notasi_usecase") or [
+        {"simbol": "Aktor (Stick Figure)", "keterangan": "Pengguna atau sistem luaran yang berinteraksi dengan use case."},
+        {"simbol": "Use Case (Bujur)", "keterangan": "Fungsi atau transaksi sistem yang dilaksanakan oleh aktor (UC-*)."},
+        {"simbol": "Sempadan Sistem", "keterangan": "Kotak sempadan yang merangkumi semua use case dalam modul."},
+        {"simbol": "<<include>>", "keterangan": "Hubungan mandatori di mana use case utama memanggil use case lain."},
+        {"simbol": "<<extend>>", "keterangan": "Hubungan pilihan di mana use case tambahan dilanjutkan mengikut syarat."},
+        {"simbol": "<<Artifact>>", "keterangan": "Output dokumen, slip, atau notifikasi yang dijana oleh use case."},
+    ]
+    if "srs_notasi" in prototypes:
+        _append_srs_notasi_table(
+            body, prototypes["srs_notasi"], notasi_uc, "Notasi Pemodelan Use Case", style_map, tbl_counter
+        )
+
+    _insert_before_sectpr(body, _make_paragraph("4.2 Gambar Rajah Use Case", style_map["heading_2"]))
+    uc_m, uc_scale = _resolve_manifest_entry(manifest, "UC_DIAGRAM")
+    uc_img = uc_sec.get("diagram_path") or uc_m
+    if uc_img:
+        _append_optional_image(
+            doc,
+            body,
+            uc_img,
+            uc_sec.get("diagram_caption") or f"Gambar Rajah Use Case {mod_name}",
+            base_dir,
+            style_map,
+            fig_counter,
+            landscape=True,
+            export_scale=uc_scale,
+        )
+
+    _insert_before_sectpr(body, _make_paragraph("4.3 Keterangan Use Case", style_map["heading_2"]))
+    if uc_sec.get("use_cases") and "srs_keterangan_usecase" in prototypes:
+        tbl_counter[0] += 1
+        _insert_before_sectpr(
+            body,
+            _make_seq_caption(
+                "Jadual", "Jadual", tbl_counter[0], f"Keterangan Use Case {mod_name}", style_map["caption_table"]
+            ),
+        )
+        kuc_tbl = copy.deepcopy(prototypes["srs_keterangan_usecase"])
+        rows = kuc_tbl.findall(_w("tr"))
+        tpl = copy.deepcopy(rows[1])
+        for r in rows[1:]:
+            kuc_tbl.remove(r)
+        for idx, uc in enumerate(uc_sec["use_cases"], start=1):
+            row = copy.deepcopy(tpl)
+            _set_row_values(
+                row,
+                [str(idx), uc["rujukan"], uc["fungsi"], uc["keterangan"]],
+                style_map["table_text"],
+            )
+            kuc_tbl.append(row)
+        _insert_before_sectpr(body, kuc_tbl)
+    compiled.append("srs_pemodelan_usecase")
+
+    # 5. PEMODELAN MAKLUMAT (Landscape)
+    _insert_before_sectpr(body, _make_paragraph("5 PEMODELAN MAKLUMAT", style_map["heading_1"]))
+    _insert_before_sectpr(body, _make_paragraph("5.1 Penggunaan Notasi", style_map["heading_2"]))
+    notasi_erd = srs_mod.get("notasi_erd") or [
+        {"simbol": "#*", "keterangan": "Pengenal Unik (UID) Primer dan mandatori."},
+        {"simbol": "U*", "keterangan": "Pengenal Unik (UID) Sekunder dan mandatori."},
+        {"simbol": "FK* / FK°", "keterangan": "Kekunci Asing (mandatori * atau pilihan °)."},
+        {"simbol": "* / °", "keterangan": "Atribut mandatori (*) atau atribut pilihan (°)."},
+        {"simbol": "1..*", "keterangan": "Hubungan kardinaliti satu kepada banyak antara entiti."},
+    ]
+    if "srs_notasi" in prototypes:
+        _append_srs_notasi_table(
+            body, prototypes["srs_notasi"], notasi_erd, "Notasi Pemodelan Maklumat (ERD)", style_map, tbl_counter
+        )
+
+    _insert_before_sectpr(
+        body, _make_paragraph("5.2 Gambar Rajah Hubungan Entiti (ERD)", style_map["heading_2"])
+    )
+    erd_m, erd_scale = _resolve_manifest_entry(manifest, "ERD_MODULE")
+    erd_img = srs_mod.get("erd_diagram_path") or erd_sec.get("diagram_path") or erd_m
+    if erd_img:
+        _append_optional_image(
+            doc,
+            body,
+            erd_img,
+            f"Gambar Rajah Hubungan Entiti (ERD) {mod_name}",
+            base_dir,
+            style_map,
+            fig_counter,
+            landscape=True,
+            export_scale=erd_scale,
+        )
+
+    _insert_before_sectpr(
+        body, _make_paragraph("5.3 Kamus Data (Definisi Entiti)", style_map["heading_2"])
+    )
+    if erd_sec.get("entities") and "sds_erd" in prototypes:
+        entity_style = style_map.get("entity_heading", style_map["heading_3"])
+        for ent in erd_sec["entities"]:
+            tname = ent["nama_jadual"]
+            _insert_before_sectpr(body, _make_paragraph(f"Entiti {tname}", entity_style))
+            tbl_counter[0] += 1
+            _insert_before_sectpr(
+                body,
+                _make_seq_caption(
+                    "Jadual", "Jadual", tbl_counter[0], f"Definisi Entiti {tname}", style_map["caption_table"]
+                ),
+            )
+            tbl = copy.deepcopy(prototypes["sds_erd"])
+            rows = tbl.findall(_w("tr"))
+            _set_cell_text(rows[0].findall(_w("tc"))[1], tname, style_map["table_text"])
+            _set_cell_text(rows[1].findall(_w("tc"))[1], ent["keterangan_jadual"], style_map["table_text"])
+            attr_tpl = copy.deepcopy(rows[4])
+            legend_row = copy.deepcopy(rows[5])
+            for r in rows[4:]:
+                tbl.remove(r)
+            for attr in ent["attributes"]:
+                a_row = copy.deepcopy(attr_tpl)
+                _set_row_values(
+                    a_row,
+                    [
+                        attr["nama"],
+                        attr["pilihan"],
+                        attr["format"],
+                        attr.get("saiz", ""),
+                        attr.get("tempat_perpuluhan", ""),
+                        attr["keterangan"],
+                    ],
+                    style_map["table_text"],
+                )
+                tbl.append(a_row)
+            tbl.append(legend_row)
+            _insert_before_sectpr(body, tbl)
+    compiled.append("srs_pemodelan_maklumat")
+
+    # 6. LAMPIRAN (Lampiran 1: ERD Modul with v1.1.2 3-constraint size cap)
+    fm_h_style = style_map.get("front_matter_heading", style_map["heading_1_center"])
+    _insert_before_sectpr(body, _make_paragraph("LAMPIRAN", fm_h_style))
+    _insert_before_sectpr(
+        body,
+        _make_paragraph(f"Lampiran 1: ERD Modul {mod_id}: {mod_name}", style_map["heading_2"]),
+    )
+    if erd_img:
+        _append_optional_image(
+            doc,
+            body,
+            erd_img,
+            srs_mod.get("lampiran_erd_caption") or f"Lampiran 1: ERD Modul {mod_id} {mod_name}",
+            base_dir,
+            style_map,
+            fig_counter,
+            landscape=True,
+            export_scale=erd_scale,
+        )
+    else:
+        _insert_before_sectpr(
+            body,
+            _make_paragraph(
+                f"Ruangan Lampiran 1 bagi Gambar Rajah Hubungan Entiti (ERD) Modul {mod_id}: {mod_name}.",
+                style_map["body_text"],
+            ),
+        )
+    compiled.append("srs_lampiran_erd")
+    return compiled
+
+
 def compile_krisa_docx(
     *,
     input_json: Path,
@@ -1857,10 +2256,14 @@ def compile_krisa_docx(
     # Final section orientation & numbering:
     # - brs: Portrait (decimal start=1)
     # - sds_ui / sds_senario: Landscape (decimal start=1)
-    # - sds_sf_dfd_erd / full: Portrait up through Actor Mapping (decimal start=1),
-    #   then Landscape for DFD/ERD/UI/Use Case (continuous decimal, no start reset)
-    has_mid_landscape_switch = doc_type in ("sds_sf_dfd_erd", "full") and any(
-        k in data for k in ("sds_dfd", "sds_erd", "sds_ui_mapping", "sds_usecase")
+    # - sds_sf_dfd_erd / srs / full: Portrait up through Actor Mapping (decimal start=1),
+    #   then Landscape for wide diagrams/ERD/DFD/UI/Use Case (continuous decimal, no start reset)
+    has_mid_landscape_switch = (
+        doc_type == "srs"
+        or (
+            doc_type in ("sds_sf_dfd_erd", "full")
+            and any(k in data for k in ("sds_dfd", "sds_erd", "sds_ui_mapping", "sds_usecase"))
+        )
     )
     final_is_landscape = doc_type in ("sds_ui", "sds_senario") or has_mid_landscape_switch
     final_pg_start = None if has_mid_landscape_switch else 1
@@ -1903,6 +2306,22 @@ def compile_krisa_docx(
             doc, body, data, prototypes, style_map, input_json.parent, manifest, 1, tbl_counter, fig_counter
         )
         compiled_sections.append("brs_activity")
+
+    elif doc_type == "srs":
+        compiled_sections.extend(
+            _compile_srs_document(
+                doc,
+                body,
+                data,
+                prototypes,
+                style_map,
+                input_json.parent,
+                manifest,
+                tbl_counter,
+                fig_counter,
+                _switch_to_landscape_section,
+            )
+        )
 
     elif doc_type == "sds_sf_dfd_erd":
         _insert_before_sectpr(
@@ -1994,7 +2413,8 @@ def compile_krisa_docx(
                 )
                 compiled_sections.append("sds_usecase")
 
-    _append_lampiran(body, style_map)
+    if doc_type != "srs":
+        _append_lampiran(body, style_map)
 
     # Proportional auto-fit pass: guarantee EVERY table fits its active section's printable width
     sect_widths: list[int] = []

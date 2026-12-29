@@ -63,7 +63,7 @@ def _collect_expected_ids(data: dict[str, Any], *, scope: str = "all") -> set[st
                 expected.add(act["rujukan_fungsi"])
             if act.get("rujukan_aktiviti"):
                 expected.add(act["rujukan_aktiviti"])
-    if scope in ("sds", "all"):
+    if scope in ("sds", "srs", "all"):
         if "sds_actor_mapping" in data:
             am = data["sds_actor_mapping"]
             if am.get("root_sf_id"):
@@ -74,7 +74,7 @@ def _collect_expected_ids(data: dict[str, Any], *, scope: str = "all") -> set[st
                 for row in grp.get("rows", []):
                     if row.get("sf_id"):
                         expected.add(row["sf_id"])
-        if "sds_dfd" in data:
+        if scope in ("sds", "all") and "sds_dfd" in data:
             for diag in data["sds_dfd"].get("diagrams", []):
                 if diag.get("dfd_id"):
                     expected.add(diag["dfd_id"])
@@ -637,9 +637,9 @@ def lint_drawio(
     *,
     scope: str = "all",
 ) -> dict[str, Any]:
-    """Run all structural and geometric KRISA draw.io QA gates (scoped to brs, sds, or all)."""
-    if scope not in ("brs", "sds", "all"):
-        raise ValueError(f"Invalid scope '{scope}'. Choose from ('brs', 'sds', 'all').")
+    """Run all structural and geometric KRISA draw.io QA gates (scoped to brs, srs, sds, or all)."""
+    if scope not in ("brs", "sds", "srs", "all"):
+        raise ValueError(f"Invalid scope '{scope}'. Choose from ('brs', 'sds', 'srs', 'all').")
     drawio_path = Path(drawio_path)
     if not drawio_path.is_file():
         raise FileNotFoundError(f"Draw.io file not found: {drawio_path}")
@@ -827,9 +827,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--scope",
-        choices=("brs", "sds", "all"),
+        choices=("brs", "sds", "srs", "all"),
         default="all",
-        help="ID traceability scope: 'brs' (BF/PFD), 'sds' (SF/DFD/DS/UC), or 'all' (default).",
+        help="ID traceability scope: 'brs' (BF/PFD), 'sds' (SF/DFD/DS/UC), 'srs' (SF/UC), or 'all' (default).",
     )
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
     args = parser.parse_args(argv)
