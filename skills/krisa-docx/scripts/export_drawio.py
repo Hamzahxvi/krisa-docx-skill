@@ -67,7 +67,7 @@ def export_drawio_to_pngs(
     root = etree.parse(str(drawio_path)).getroot()
     diagrams = root.findall("diagram")
     out_dir.mkdir(parents=True, exist_ok=True)
-    manifest: dict[str, str] = {}
+    manifest: dict[str, dict[str, Any]] = {}
 
     one_based = True
     for idx, diag in enumerate(diagrams):
@@ -105,7 +105,10 @@ def export_drawio_to_pngs(
                 f"draw.io CLI export failed for page {page_arg} ({diag_id}): "
                 f"rc={proc.returncode}, stderr={proc.stderr.strip()}"
             )
-        manifest[diag_id] = str(png_path.resolve())
+        manifest[diag_id] = {
+            "path": str(png_path.resolve()),
+            "export_scale": scale,
+        }
 
     manifest_path = out_dir / "diagram_manifest.json"
     manifest_path.write_text(
@@ -114,6 +117,7 @@ def export_drawio_to_pngs(
     return {
         "exported": True,
         "cli": cli,
+        "export_scale": scale,
         "manifest_path": str(manifest_path),
         "manifest": manifest,
     }

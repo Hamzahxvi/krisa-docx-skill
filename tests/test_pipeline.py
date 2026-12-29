@@ -611,3 +611,78 @@ def test_v111_terima_notifikasi_notch_and_tight_dfd_bounds(tmp_path: Path) -> No
         f"Expected tight DFD-TB-00 bottom margin in [10, 60]px, got {bottom_margin:.1f}px"
     )
 
+
+def _make_synthetic_png(path: Path, width: int, height: int) -> None:
+    """Write a minimal valid solid-white PNG with exact (width, height) dimensions."""
+    import struct
+    import zlib
+
+    def _chunk(ctype: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    raw = b"".join(b"\x00" + (b"\xff\xff\xff" * width) for _ in range(height))
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", ihdr)
+        + _chunk(b"IDAT", zlib.compress(raw))
+        + _chunk(b"IEND", b"")
+    )
+    path.write_bytes(png)
+
+
+def test_v112_image_natural_size_cap_and_qa_height_overflow_gate(tmp_path: Path) -> None:
+    """v1.1.2: BF-TB-01 embeds <= 3.5in x 5.5in and qa_docx catches IMAGE_HEIGHT_OVERFLOW."""
+    assets = build_all_samples(tmp_path / "sample")
+    # Simulate a 2x-exported tall narrow BF-TB-01 PNG (496x876 px = 248x438 logical px)
+    bf_png = tmp_path / "BF-TB-01.png"
+    _make_synthetic_png(bf_png, 496, 876)
+    manifest = {
+        "BF-TB-01": {"path": str(bf_png), "export_scale": 2},
+    }
+    manifest_path = tmp_path / "diagram_manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    out_docx = tmp_path / "brs_bf_sized.docx"
+    compile_krisa_docx(
+        input_json=SAMPLE_MODULE,
+        master_docx=assets["master"],
+        prototypes_docx=assets["prototypes"],
+        style_map_json=assets["style_map"],
+        output_docx=out_docx,
+        doc_type="brs",
+        diagram_manifest_json=manifest_path,
+    )
+
+    qa_ok = lint_docx(out_docx)
+    assert qa_ok["passed"], qa_ok["violations"]
+
+    wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+    with zipfile.ZipFile(out_docx, "r") as zf:
+        doc_root = etree.fromstring(zf.read("word/document.xml"))
+    extents = doc_root.findall(f".//{{{wp_ns}}}extent")
+    assert len(extents) == 1
+    w_in = int(extents[0].get("cx")) / 914400.0
+    h_in = int(extents[0].get("cy")) / 914400.0
+    assert w_in <= 3.5, f"Expected BF-TB-01 width <= 3.5 in, got {w_in:.2f} in"
+    assert h_in <= 5.5, f"Expected BF-TB-01 height <= 5.5 in, got {h_in:.2f} in"
+
+    # Negative test: intentionally blow up wp:extent height to 8.5 in -> qa_docx must fail
+    tall_docx = tmp_path / "brs_tall_overflow.docx"
+    with zipfile.ZipFile(out_docx, "r") as zin, zipfile.ZipFile(tall_docx, "w") as zout:
+        for item in zin.infolist():
+            raw = zin.read(item.filename)
+            if item.filename == "word/document.xml":
+                xml_root = etree.fromstring(raw)
+                for ext in xml_root.findall(f".//{{{wp_ns}}}extent"):
+                    ext.set("cy", str(int(8.5 * 914400)))
+                raw = etree.tostring(xml_root, xml_declaration=True, encoding="UTF-8", standalone="yes")
+            zout.writestr(item, raw)
+
+    qa_fail = lint_docx(tall_docx)
+    assert not qa_fail["passed"]
+    gates = {v["gate"] for v in qa_fail["violations"]}
+    assert "IMAGE_HEIGHT_OVERFLOW" in gates, qa_fail["violations"]
+
+

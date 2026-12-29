@@ -16,12 +16,14 @@ import argparse
 import copy
 import json
 import re
+import struct
 import sys
 import zipfile
 from pathlib import Path
 from typing import Any
 
 from docx import Document
+from docx.image.image import Image as DocxImage
 from docx.shared import Inches
 from lxml import etree
 
@@ -643,11 +645,45 @@ def _clone_simple_table(
     return tbl
 
 
+def _resolve_manifest_entry(
+    manifest: dict[str, Any], key: str | None
+) -> tuple[str | None, float]:
+    """Resolve a diagram manifest entry (supports both legacy str paths and {'path', 'export_scale'} dicts)."""
+    default_scale = float(manifest.get("export_scale", 2)) if isinstance(manifest.get("export_scale"), (int, float)) else 2.0
+    if not key:
+        return None, default_scale
+    entry = manifest.get(key)
+    if isinstance(entry, dict):
+        return entry.get("path"), float(entry.get("export_scale", default_scale))
+    if isinstance(entry, str):
+        return entry, default_scale
+    return None, default_scale
+
+
+def _read_image_pixel_size(img_path: Path) -> tuple[int, int] | None:
+    """Read (width_px, height_px) from PNG IHDR header or python-docx Image fallback."""
+    try:
+        hdr = img_path.read_bytes()[:24]
+        if len(hdr) >= 24 and hdr[:8] == b"\x89PNG\r\n\x1a\n" and hdr[12:16] == b"IHDR":
+            w, h = struct.unpack(">II", hdr[16:24])
+            if w > 0 and h > 0:
+                return w, h
+    except OSError:
+        return None
+    try:
+        img = DocxImage.from_file(str(img_path))
+        if img.px_width > 0 and img.px_height > 0:
+            return int(img.px_width), int(img.px_height)
+    except Exception:
+        pass
+    return None
+
+
 def _will_emit_figures(
     data: dict[str, Any],
     doc_type: str,
     base_dir: Path,
-    manifest: dict[str, str],
+    manifest: dict[str, Any],
 ) -> bool:
     """Predict whether the compiled deliverable will contain at least 1 Rajah caption."""
     def _exists(p_str: str | None) -> bool:
@@ -661,24 +697,29 @@ def _will_emit_figures(
             return True
     if doc_type in ("brs", "full") and "brs_activity" in data:
         brs = data["brs_activity"]
-        if _exists(brs.get("diagram_path") or manifest.get(brs.get("bf_id", ""))):
+        bf_m, _ = _resolve_manifest_entry(manifest, brs.get("bf_id", ""))
+        if _exists(brs.get("diagram_path") or bf_m):
             return True
         for act in brs.get("activities", []):
-            if _exists(manifest.get(act.get("rujukan_fungsi", ""))):
+            pfd_m, _ = _resolve_manifest_entry(manifest, act.get("rujukan_fungsi", ""))
+            if _exists(pfd_m):
                 return True
     if doc_type in ("sds_sf_dfd_erd", "full"):
         if "sds_actor_mapping" in data:
             am = data["sds_actor_mapping"]
-            if _exists(am.get("diagram_path") or manifest.get(am.get("root_sf_id", ""))):
+            sf_m, _ = _resolve_manifest_entry(manifest, am.get("root_sf_id", ""))
+            if _exists(am.get("diagram_path") or sf_m):
                 return True
         if "sds_dfd" in data:
             for d in data["sds_dfd"].get("diagrams", []):
-                if _exists(d.get("diagram_path") or manifest.get(d.get("dfd_id", ""))):
+                dfd_m, _ = _resolve_manifest_entry(manifest, d.get("dfd_id", ""))
+                if _exists(d.get("diagram_path") or dfd_m):
                     return True
         if "sds_erd" in data and _exists(data["sds_erd"].get("diagram_path")):
             return True
     if doc_type in ("sds_senario", "full") and "sds_usecase" in data:
-        if _exists(data["sds_usecase"].get("diagram_path") or manifest.get("UC_DIAGRAM")):
+        uc_m, _ = _resolve_manifest_entry(manifest, "UC_DIAGRAM")
+        if _exists(data["sds_usecase"].get("diagram_path") or uc_m):
             return True
     return False
 
@@ -920,6 +961,8 @@ def _append_optional_image(
     fig_counter: list[int],
     *,
     emit_caption_without_image: bool = False,
+    landscape: bool = False,
+    export_scale: float = 2.0,
 ) -> None:
     resolved: Path | None = None
     if image_path:
@@ -940,7 +983,30 @@ def _append_optional_image(
         if jc is None:
             jc = etree.SubElement(ppr, _w("jc"))
         jc.set(_w("val"), "center")
-        para.add_run().add_picture(str(resolved), width=Inches(5.8))
+        if ppr.find(_w("keepNext")) is None:
+            etree.SubElement(ppr, _w("keepNext"))
+
+        # 3-constraint fit: natural size (capped at 1.15x upscale), section width, and section height
+        printable_w_twips = 13504 if landscape else 9139
+        printable_h_twips = 9593 if landscape else 13958
+        max_w_in = (printable_w_twips / 1440.0) - 0.15
+        max_h_in = min(4.8 if landscape else 5.5, (printable_h_twips / 1440.0) - 1.2)
+        max_upscale = 1.15
+
+        px_size = _read_image_pixel_size(resolved)
+        if px_size is not None:
+            png_w, png_h = px_size
+            eff_scale = export_scale if export_scale > 0 else 2.0
+            nat_w_in = png_w / (96.0 * eff_scale)
+            nat_h_in = png_h / (96.0 * eff_scale)
+            fit_scale = min(max_upscale, max_w_in / nat_w_in, max_h_in / nat_h_in)
+            para.add_run().add_picture(
+                str(resolved),
+                width=Inches(nat_w_in * fit_scale),
+                height=Inches(nat_h_in * fit_scale),
+            )
+        else:
+            para.add_run().add_picture(str(resolved), width=Inches(min(5.5, max_w_in)))
 
     if caption and (resolved is not None or emit_caption_without_image):
         fig_counter[0] += 1
@@ -1012,7 +1078,7 @@ def _compile_brs_chapter(
             style_map["body_text"],
         ),
     )
-    bf_img = manifest.get(section["bf_id"])
+    bf_img, bf_scale = _resolve_manifest_entry(manifest, section["bf_id"])
     if bf_img:
         _append_optional_image(
             doc,
@@ -1022,6 +1088,8 @@ def _compile_brs_chapter(
             base_dir,
             style_map,
             fig_counter,
+            landscape=False,
+            export_scale=bf_scale,
         )
     if "brs_keterangan_fungsi" in prototypes:
         tbl_counter[0] += 1
@@ -1106,6 +1174,7 @@ def _compile_brs_chapter(
         base_dir,
         style_map,
         fig_counter,
+        landscape=True,
     )
     # Embed each unique PFD-* swimlane PNG from diagram manifest under 1.2.2
     seen_pfd_imgs: set[str] = set()
@@ -1114,7 +1183,7 @@ def _compile_brs_chapter(
         if pfd_grp in seen_pfd_imgs:
             continue
         seen_pfd_imgs.add(pfd_grp)
-        pfd_img = manifest.get(pfd_grp)
+        pfd_img, pfd_scale = _resolve_manifest_entry(manifest, pfd_grp)
         if pfd_img:
             _append_optional_image(
                 doc,
@@ -1124,6 +1193,8 @@ def _compile_brs_chapter(
                 base_dir,
                 style_map,
                 fig_counter,
+                landscape=False,
+                export_scale=pfd_scale,
             )
 
     proto_tbl = prototypes["brs_activity"]
@@ -1239,9 +1310,20 @@ def _compile_sds_actor_section(
             f"{chap_num}.{sub_num}.2 Rajah Hierarki Fungsian Sistem", style_map["heading_3"]
         ),
     )
-    img_path = section.get("diagram_path") or manifest.get(section["root_sf_id"])
+    sf_m, sf_scale = _resolve_manifest_entry(manifest, section["root_sf_id"])
+    img_path = section.get("diagram_path") or sf_m
     img_cap = section.get("diagram_caption") or f"Hierarki Fungsi {section['root_sf_id']} {section['root_name']}"
-    _append_optional_image(doc, body, img_path, img_cap, base_dir, style_map, fig_counter)
+    _append_optional_image(
+        doc,
+        body,
+        img_path,
+        img_cap,
+        base_dir,
+        style_map,
+        fig_counter,
+        landscape=False,
+        export_scale=sf_scale,
+    )
     if not img_path:
         _insert_before_sectpr(
             body,
@@ -1328,7 +1410,8 @@ def _compile_sds_dfd_section(
             h3_title = f"{chap_num}.{sub_num}.{h3_idx} Aliran Data {diag['dfd_id']} {diag['dfd_name']}"
         _insert_before_sectpr(body, _make_paragraph(h3_title, style_map["heading_3"]))
 
-        img_path = diag.get("diagram_path") or manifest.get(diag["dfd_id"])
+        dfd_m, dfd_scale = _resolve_manifest_entry(manifest, diag["dfd_id"])
+        img_path = diag.get("diagram_path") or dfd_m
         _append_optional_image(
             doc,
             body,
@@ -1337,6 +1420,8 @@ def _compile_sds_dfd_section(
             base_dir,
             style_map,
             fig_counter,
+            landscape=True,
+            export_scale=dfd_scale,
         )
 
         tbl_counter[0] += 1
@@ -1404,6 +1489,7 @@ def _compile_sds_erd_section(
         base_dir,
         style_map,
         fig_counter,
+        landscape=True,
     )
 
     entity_style = style_map.get("entity_heading", style_map["heading_3"])
@@ -1493,7 +1579,8 @@ def _compile_sds_ui_section(
             body,
             _make_paragraph(f"{chap_num}.{sub_num}.{s_idx} {h3_label}", style_map["heading_3"]),
         )
-        img_path = scr.get("screenshot_path") or manifest.get(scr["ui_id"])
+        ui_m, ui_scale = _resolve_manifest_entry(manifest, scr["ui_id"])
+        img_path = scr.get("screenshot_path") or ui_m
         _append_optional_image(
             doc,
             body,
@@ -1503,6 +1590,8 @@ def _compile_sds_ui_section(
             style_map,
             fig_counter,
             emit_caption_without_image=True,
+            landscape=True,
+            export_scale=ui_scale,
         )
 
         tbl_counter[0] += 1
@@ -1570,7 +1659,8 @@ def _compile_sds_usecase_section(
     if section.get("intro"):
         _insert_before_sectpr(body, _make_paragraph(section["intro"], style_map["body_text"]))
 
-    uc_img = section.get("diagram_path") or manifest.get("UC_DIAGRAM")
+    uc_m, uc_scale = _resolve_manifest_entry(manifest, "UC_DIAGRAM")
+    uc_img = section.get("diagram_path") or uc_m
     if uc_img:
         _append_optional_image(
             doc,
@@ -1580,6 +1670,8 @@ def _compile_sds_usecase_section(
             base_dir,
             style_map,
             fig_counter,
+            landscape=True,
+            export_scale=uc_scale,
         )
 
     for u_idx, uc in enumerate(section["use_cases"], start=1):

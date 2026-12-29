@@ -14,6 +14,9 @@ from typing import Any
 from lxml import etree
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+WP_NS = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+EMU_PER_INCH = 914400
+EMU_PER_TWIP = 635
 W = f"{{{W_NS}}}"
 
 PLACEHOLDER_PATTERNS = (
@@ -275,16 +278,21 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
         if check_style_fidelity:
             _check_bold_krisa_ids(p, style_id, location)
 
-    # Pre-compute printable width (page_w - left - right - gutter) for each section in document order
-    sect_printable_widths: list[int] = []
+    # Pre-compute printable width, printable height, and orientation for each section in document order
+    sect_dims: list[tuple[int, int, bool]] = []
     for sp in body.findall(f".//{_w('sectPr')}"):
         pgsz = sp.find(_w("pgSz"))
         pgmar = sp.find(_w("pgMar"))
         pw = int(pgsz.get(_w("w")) or "11906") if pgsz is not None else 11906
+        ph = int(pgsz.get(_w("h")) or "16838") if pgsz is not None else 16838
+        orient = (pgsz.get(_w("orient")) or "").lower() if pgsz is not None else ""
+        is_landscape = orient == "landscape" or pw > ph
+        mt = int(pgmar.get(_w("top")) or "1440") if pgmar is not None else 1440
+        mb = int(pgmar.get(_w("bottom")) or "1440") if pgmar is not None else 1440
         ml = int(pgmar.get(_w("left")) or "873") if pgmar is not None else 873
         mr = int(pgmar.get(_w("right")) or "1440") if pgmar is not None else 1440
         mg = int(pgmar.get(_w("gutter")) or "454") if pgmar is not None else 454
-        sect_printable_widths.append(pw - ml - mr - mg)
+        sect_dims.append((pw - ml - mr - mg, ph - mt - mb, is_landscape))
 
     body_p_idx = 0
     tbl_idx = 0
@@ -294,6 +302,40 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
     for child in body:
         if child.tag == _w("p"):
             _check_paragraph(child, f"body.p[{body_p_idx}]")
+            if check_style_fidelity and sect_dims:
+                avail_w_tw, avail_h_tw, is_land = sect_dims[min(sec_idx, len(sect_dims) - 1)]
+                max_w_emu = avail_w_tw * EMU_PER_TWIP + 50 * EMU_PER_TWIP
+                max_h_emu = min(
+                    int((5.2 if is_land else 6.5) * EMU_PER_INCH),
+                    avail_h_tw * EMU_PER_TWIP,
+                )
+                for ext in child.findall(f".//{{{WP_NS}}}extent"):
+                    cx = int(ext.get("cx") or "0")
+                    cy = int(ext.get("cy") or "0")
+                    if cy > max_h_emu:
+                        violations.append(
+                            {
+                                "gate": "IMAGE_HEIGHT_OVERFLOW",
+                                "location": f"body.p[{body_p_idx}] (section[{sec_idx}])",
+                                "detail": (
+                                    f"Embedded image height ({cy / EMU_PER_INCH:.2f} in) exceeds safe "
+                                    f"{'Landscape' if is_land else 'Portrait'} limit ({max_h_emu / EMU_PER_INCH:.2f} in)."
+                                ),
+                                "snippet": "<wp:extent>",
+                            }
+                        )
+                    if cx > max_w_emu:
+                        violations.append(
+                            {
+                                "gate": "IMAGE_WIDTH_OVERFLOW",
+                                "location": f"body.p[{body_p_idx}] (section[{sec_idx}])",
+                                "detail": (
+                                    f"Embedded image width ({cx / EMU_PER_INCH:.2f} in) exceeds section "
+                                    f"printable width ({avail_w_tw / 1440.0:.2f} in)."
+                                ),
+                                "snippet": "<wp:extent>",
+                            }
+                        )
             st = _p_style(child) or ""
             if "heading" in st.lower():
                 body_headings_lower.append(_p_text(child).lower())
@@ -305,8 +347,8 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
             grid_col_els = tbl_grid.findall(_w("gridCol")) if tbl_grid is not None else []
             grid_cols = len(grid_col_els)
             total_tbl_w = sum(int(gc.get(_w("w")) or "0") for gc in grid_col_els)
-            if check_style_fidelity and sect_printable_widths and total_tbl_w > 0:
-                avail_w = sect_printable_widths[min(sec_idx, len(sect_printable_widths) - 1)]
+            if check_style_fidelity and sect_dims and total_tbl_w > 0:
+                avail_w = sect_dims[min(sec_idx, len(sect_dims) - 1)][0]
                 if total_tbl_w > avail_w + 50:
                     violations.append(
                         {
