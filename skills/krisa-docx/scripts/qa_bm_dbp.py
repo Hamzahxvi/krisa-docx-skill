@@ -38,6 +38,10 @@ SKIP_KEYS = {
     "no_versi",
     "module_code",
     "module_id",
+    "sds_prefix",
+    "brs_prefix",
+    "jilid",
+    "date",
     "type",
 }
 

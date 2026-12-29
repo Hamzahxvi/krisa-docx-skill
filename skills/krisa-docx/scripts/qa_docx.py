@@ -539,52 +539,59 @@ def lint_docx(docx_path: Path, *, check_style_fidelity: bool = True) -> dict[str
         instr_list = [(el.text or "").strip() for el in body.iter(_w("instrText"))]
         all_instrs = " | ".join(instr_list)
         seq_rajah_count = sum(1 for x in instr_list if "SEQ Rajah" in x)
+        seq_jadual_count = sum(1 for x in instr_list if "SEQ Jadual" in x)
 
-        for required_tok in ('TOC \\o', 'TOC \\h \\z \\c "Jadual"'):
-            if required_tok not in all_instrs:
+        # Standalone Cover Page has 0 tables, 0 SEQ fields, and no TOC/body sections
+        is_standalone_cover = (
+            tbl_idx == 0 and seq_rajah_count == 0 and seq_jadual_count == 0 and body_p_idx <= 10
+        )
+
+        if not is_standalone_cover:
+            for required_tok in ('TOC \\o', 'TOC \\h \\z \\c "Jadual"'):
+                if required_tok not in all_instrs:
+                    violations.append(
+                        {
+                            "gate": "TOC_AND_UPDATE_FIELDS",
+                            "location": "word/document.xml",
+                            "detail": f"Missing required Word TOC field instruction containing '{required_tok}'.",
+                            "snippet": "",
+                        }
+                    )
+
+            has_senarai_rajah_toc = 'TOC \\h \\z \\c "Rajah"' in all_instrs
+            has_senarai_rajah_hdr = any("senarai rajah" in h for h in body_headings_lower)
+            if seq_rajah_count == 0 and (has_senarai_rajah_toc or has_senarai_rajah_hdr):
                 violations.append(
                     {
-                        "gate": "TOC_AND_UPDATE_FIELDS",
+                        "gate": "CONDITIONAL_SENARAI_RAJAH",
                         "location": "word/document.xml",
-                        "detail": f"Missing required Word TOC field instruction containing '{required_tok}'.",
+                        "detail": "Document has 0 figures (SEQ Rajah = 0) so SENARAI RAJAH must be omitted.",
+                        "snippet": "",
+                    }
+                )
+            elif seq_rajah_count > 0 and not has_senarai_rajah_toc:
+                violations.append(
+                    {
+                        "gate": "CONDITIONAL_SENARAI_RAJAH",
+                        "location": "word/document.xml",
+                        "detail": f"Document has {seq_rajah_count} figure(s) but is missing TOC \\h \\z \\c \"Rajah\".",
                         "snippet": "",
                     }
                 )
 
-        has_senarai_rajah_toc = 'TOC \\h \\z \\c "Rajah"' in all_instrs
-        has_senarai_rajah_hdr = any("senarai rajah" in h for h in body_headings_lower)
-        if seq_rajah_count == 0 and (has_senarai_rajah_toc or has_senarai_rajah_hdr):
-            violations.append(
-                {
-                    "gate": "CONDITIONAL_SENARAI_RAJAH",
-                    "location": "word/document.xml",
-                    "detail": "Document has 0 figures (SEQ Rajah = 0) so SENARAI RAJAH must be omitted.",
-                    "snippet": "",
-                }
-            )
-        elif seq_rajah_count > 0 and not has_senarai_rajah_toc:
-            violations.append(
-                {
-                    "gate": "CONDITIONAL_SENARAI_RAJAH",
-                    "location": "word/document.xml",
-                    "detail": f"Document has {seq_rajah_count} figure(s) but is missing TOC \\h \\z \\c \"Rajah\".",
-                    "snippet": "",
-                }
-            )
-
-        pg_fmts = [
-            pg.get(_w("fmt"))
-            for pg in body.findall(f".//{_w('sectPr')}/{_w('pgNumType')}")
-        ]
-        if "lowerRoman" not in pg_fmts or "decimal" not in pg_fmts:
-            violations.append(
-                {
-                    "gate": "TOC_AND_UPDATE_FIELDS",
-                    "location": "word/document.xml#sectPr",
-                    "detail": f"Expected both 'lowerRoman' and 'decimal' page numbering sections (got {pg_fmts}).",
-                    "snippet": "",
-                }
-            )
+            pg_fmts = [
+                pg.get(_w("fmt"))
+                for pg in body.findall(f".//{_w('sectPr')}/{_w('pgNumType')}")
+            ]
+            if "lowerRoman" not in pg_fmts or "decimal" not in pg_fmts:
+                violations.append(
+                    {
+                        "gate": "TOC_AND_UPDATE_FIELDS",
+                        "location": "word/document.xml#sectPr",
+                        "detail": f"Expected both 'lowerRoman' and 'decimal' page numbering sections (got {pg_fmts}).",
+                        "snippet": "",
+                    }
+                )
 
     return {
         "docx": str(docx_path),

@@ -51,10 +51,10 @@ def _parse_style(style: str) -> dict[str, str]:
     return out
 
 
-def _collect_expected_ids(data: dict[str, Any]) -> set[str]:
+def _collect_expected_ids(data: dict[str, Any], *, scope: str = "all") -> set[str]:
     expected: set[str] = set()
     meta = data.get("module_meta") if isinstance(data.get("module_meta"), dict) else {}
-    if "brs_activity" in data:
+    if scope in ("brs", "all") and "brs_activity" in data:
         brs = data["brs_activity"]
         if brs.get("bf_id"):
             expected.add(brs["bf_id"])
@@ -63,33 +63,34 @@ def _collect_expected_ids(data: dict[str, Any]) -> set[str]:
                 expected.add(act["rujukan_fungsi"])
             if act.get("rujukan_aktiviti"):
                 expected.add(act["rujukan_aktiviti"])
-    if "sds_actor_mapping" in data:
-        am = data["sds_actor_mapping"]
-        if am.get("root_sf_id"):
-            expected.add(am["root_sf_id"])
-        for grp in am.get("groups", []):
-            if grp.get("group_sf_id"):
-                expected.add(grp["group_sf_id"])
-            for row in grp.get("rows", []):
-                if row.get("sf_id"):
-                    expected.add(row["sf_id"])
-    if "sds_dfd" in data:
-        for diag in data["sds_dfd"].get("diagrams", []):
-            if diag.get("dfd_id"):
-                expected.add(diag["dfd_id"])
-            for fl in diag.get("flows", []):
-                for side in ("sumber", "destinasi"):
-                    ep = fl.get(side, {})
-                    ep_id = ep.get("id", "")
-                    if ep_id and ID_TOKEN_RE.fullmatch(ep_id):
-                        expected.add(ep_id)
-    if "sds_usecase" in data:
-        mod_code = meta.get("module_code")
-        if mod_code:
-            expected.add(f"UC-{mod_code}")
-        for uc in data["sds_usecase"].get("use_cases", []):
-            if uc.get("rujukan"):
-                expected.add(uc["rujukan"])
+    if scope in ("sds", "all"):
+        if "sds_actor_mapping" in data:
+            am = data["sds_actor_mapping"]
+            if am.get("root_sf_id"):
+                expected.add(am["root_sf_id"])
+            for grp in am.get("groups", []):
+                if grp.get("group_sf_id"):
+                    expected.add(grp["group_sf_id"])
+                for row in grp.get("rows", []):
+                    if row.get("sf_id"):
+                        expected.add(row["sf_id"])
+        if "sds_dfd" in data:
+            for diag in data["sds_dfd"].get("diagrams", []):
+                if diag.get("dfd_id"):
+                    expected.add(diag["dfd_id"])
+                for fl in diag.get("flows", []):
+                    for side in ("sumber", "destinasi"):
+                        ep = fl.get(side, {})
+                        ep_id = ep.get("id", "")
+                        if ep_id and ID_TOKEN_RE.fullmatch(ep_id):
+                            expected.add(ep_id)
+        if "sds_usecase" in data:
+            mod_code = meta.get("module_code")
+            if mod_code:
+                expected.add(f"UC-{mod_code}")
+            for uc in data["sds_usecase"].get("use_cases", []):
+                if uc.get("rujukan"):
+                    expected.add(uc["rujukan"])
     return expected
 
 
@@ -602,8 +603,15 @@ def _check_page_geometry(
                 )
 
 
-def lint_drawio(drawio_path: Path, source_json_path: Path | None = None) -> dict[str, Any]:
-    """Run all structural and geometric KRISA draw.io QA gates."""
+def lint_drawio(
+    drawio_path: Path,
+    source_json_path: Path | None = None,
+    *,
+    scope: str = "all",
+) -> dict[str, Any]:
+    """Run all structural and geometric KRISA draw.io QA gates (scoped to brs, sds, or all)."""
+    if scope not in ("brs", "sds", "all"):
+        raise ValueError(f"Invalid scope '{scope}'. Choose from ('brs', 'sds', 'all').")
     drawio_path = Path(drawio_path)
     if not drawio_path.is_file():
         raise FileNotFoundError(f"Draw.io file not found: {drawio_path}")
@@ -753,7 +761,7 @@ def lint_drawio(drawio_path: Path, source_json_path: Path | None = None) -> dict
 
     if source_json_path is not None:
         data = json.loads(Path(source_json_path).read_text(encoding="utf-8"))
-        expected_ids = _collect_expected_ids(data)
+        expected_ids = _collect_expected_ids(data, scope=scope)
         for mid in sorted(expected_ids - found_ids):
             violations.append(
                 {
@@ -789,12 +797,19 @@ def main(argv: list[str] | None = None) -> int:
         "--source-json",
         help="Optional source KRISA JSON to verify bidirectional BF/PFD/SF/DFD/DS/UC traceability.",
     )
+    parser.add_argument(
+        "--scope",
+        choices=("brs", "sds", "all"),
+        default="all",
+        help="ID traceability scope: 'brs' (BF/PFD), 'sds' (SF/DFD/DS/UC), or 'all' (default).",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
     args = parser.parse_args(argv)
 
     report = lint_drawio(
         Path(args.drawio),
         Path(args.source_json) if args.source_json else None,
+        scope=args.scope,
     )
 
     if args.json:

@@ -15,8 +15,8 @@ Choose either **Quick Mode** (if you already have meeting notes / BRD / Excel sp
 ```text
 Use https://github.com/Hamzahxvi/krisa-docx-skill (install via `npx skills add Hamzahxvi/krisa-docx-skill` or follow AGENTS.md).
 Convert my attached workshop notes / BRD / Excel specs into a validated KRISA module JSON following Bahasa Melayu DBP rules and canonical naming, then run:
-  python scripts/run_krisa.py workspace/<module>.json --doc-type full --out-dir workspace/out
-Fix any validation, DBP, diagram, or QA errors until there are 0 violations, and deliver the final .docx and .drawio files.
+  python scripts/run_krisa.py workspace/<module>.json --out-dir workspace/out
+Keep BRS and SDS (01–04) strictly separate (never combined in one file), fix any validation, DBP, diagram, or QA errors until 0 violations, and deliver the final BRS/ and SDS/ folders.
 ```
 
 ### Option B — Structured Template (Fill-in-the-Blank)
@@ -25,8 +25,10 @@ Fix any validation, DBP, diagram, or QA errors until there are 0 violations, and
 Use https://github.com/Hamzahxvi/krisa-docx-skill (follow AGENTS.md).
 Draft a validated KRISA module JSON in Bahasa Melayu (DBP) from the details below and run `python scripts/run_krisa.py` until 0 QA violations:
 
+- Agency / System Prefix: [e.g., AGENSI_SISTEM_K_A]
+- Jilid & Version: [e.g., Jilid 1, v1.0]
 - Module Name & Code: [e.g., M02: Pengurusan Tuntutan Perjalanan (TP)]
-- Deliverable Type: [full / brs / sds_sf_dfd_erd / sds_ui / sds_senario]
+- Deliverable Type: [package (default: separate BRS + SDS 01–04) / brs / sds]
 - Actors: [e.g., Pemohon, Pegawai Penyemak, Pelulus Kewangan]
 - Core Processes:
   1. [e.g., Hantar permohonan tuntutan & muat naik resit]
@@ -68,13 +70,29 @@ Draft a validated KRISA module JSON in Bahasa Melayu (DBP) from the details belo
 
 ### Deliverable Modes (`--doc-type`)
 
+> **Official Separation Rule:** BRS, SDS (split into `01`–`04`), and SRS are **never** combined into one `.docx` file by default. Any future SRS deliverable must also go into its own standalone `SRS/` folder. *(Note: `DRCF_{MXX}.xls` is an external review tracker spreadsheet outside the Word compiler scope.)*
+
 | `--doc-type` | Deliverable Scope | Page Layout |
 | --- | --- | --- |
-| `brs` | BRS — `Kawalan Dokumen`, `Definisi & Akronim`, `Sumber Rujukan`, `Penghargaan`, `Keterangan Fungsi Bisnes`, `Senarai Pengguna`, `Definisi Aktiviti` (`PFD-`) | A4 Portrait |
-| `sds_sf_dfd_erd` | SDS — `Rekod Pengemaskinian`, `Pemadanan Aktor`, `DFD` (`Aras 0` & `Aras 1`), `Skema Logikal / Definisi Entiti` (`ERD`) | Portrait → Landscape |
-| `sds_ui` | SDS — `Rekod Pengemaskinian`, `Reka Bentuk Antara Muka Pengguna & Jadual Pemetaan Data` (`UI-`) | Portrait Front Matter → Landscape |
-| `sds_senario` | SDS — `Rekod Pengemaskinian`, `Senario Use Case` (`UC-`) *(omits `Senarai Rajah` when 0 figures)* | Portrait Front Matter → Landscape |
-| `full` | Complete combined BRS + SDS package in one `.docx` | Portrait → Landscape |
+| `package` *(default)* | Outputs separate `BRS/` (1 `.docx` + BRS `.drawio`) and `SDS/` (`01` CoverPage, `02` SF/DFD/ERD, `03` UI Pemetaan, `04` Senario + SDS `.drawio`) | Portrait / Portrait → Landscape per doc |
+| `brs` | `BRS/` folder only (`BRS .docx` + `BF-`/`PFD-` `.drawio`) | A4 Portrait |
+| `sds` | `SDS/` folder only (`01`–`04` `.docx` + `SF-`/`DFD-`/`UC-` `.drawio`) | Portrait → Landscape |
+| `cover_page` / `sds_sf_dfd_erd` / `sds_ui` / `sds_senario` | Single standalone SDS `.docx` | Matches section layout |
+
+#### Default `package` Output Folder Structure
+
+```text
+workspace/out/
+├── BRS/
+│   ├── AGENSI_SISTEM_K-A_BRS_JILID 1_v1.0_MODUL 1_261229.docx
+│   └── M01 - Pengurusan Tempahan Bilik V1.0 20261229.drawio
+└── SDS/
+    ├── 01 20261229_CoverPage_M01.docx
+    ├── 02 20261229_AGENSI_SISTEM_K_A_SDS_M01_SF_DFD_ERD_v1.0.docx
+    ├── 03 20261229_AGENSI_SISTEM_K_A_SDS_M01_UI_Pemetaan_v1.0.docx
+    ├── 04 20261229_AGENSI_SISTEM_K_A_SDS_M01_Senario_v1.0.docx
+    └── 20261229_DFD_M01_v1.0.drawio
+```
 
 ---
 
@@ -88,8 +106,8 @@ git clone https://github.com/Hamzahxvi/krisa-docx-skill.git
 cd krisa-docx-skill
 pip install -r requirements.txt
 
-# 2. Generate a full sample KRISA .docx + .drawio in one command
-python scripts/run_krisa.py examples/sample_module.json --doc-type full --out-dir workspace/out
+# 2. Generate the full separate BRS/ + SDS/ (01–04) sample package in one command
+python scripts/run_krisa.py examples/sample_module.json --out-dir workspace/out
 ```
 
 ### Updating Auto-Numbered Fields in Microsoft Word

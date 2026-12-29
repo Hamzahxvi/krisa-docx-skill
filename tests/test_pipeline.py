@@ -494,3 +494,57 @@ def test_nested_bracket_3_downward_dfd_flows_and_centered_image_caption_styles(
     assert summary["figures_emitted"] == 2
     qa_w = lint_docx(out_docx)
     assert qa_w["passed"], qa_w["violations"]
+
+
+def test_package_mode_outputs_exact_separate_brs_and_sds_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify --doc-type package emits exact 5 .docx + 2 scoped .drawio files with 0 QA violations."""
+    root_scripts = REPO_ROOT / "scripts"
+    if str(root_scripts) not in sys.path:
+        sys.path.insert(0, str(root_scripts))
+    import run_krisa  # noqa: E402
+
+    monkeypatch.setattr(run_krisa, "detect_drawio_cli", lambda: None)
+
+    # Custom synthetic module_id M06 + doc_naming to test YYYYMMDD / YYMMDD / MODUL 6 derivation
+    data = json.loads(SAMPLE_MODULE.read_text(encoding="utf-8"))
+    data["module_meta"]["module_id"] = "M06"
+    mod_json = tmp_path / "m06_module.json"
+    mod_json.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    out_dir = tmp_path / "pkg_out"
+    summary = run_krisa.run_krisa_pipeline(
+        input_json=mod_json,
+        doc_type="package",
+        out_dir=out_dir,
+        sds_prefix="AGENSI_SISTEM_K_A",
+        brs_prefix="AGENSI_SISTEM_K-A",
+        jilid="2",
+        date_str="2026-12-29",
+        version_override="1.0",
+    )
+
+    expected_docx = [
+        out_dir / "BRS" / "AGENSI_SISTEM_K-A_BRS_JILID 2_v1.0_MODUL 6_261229.docx",
+        out_dir / "SDS" / "01 20261229_CoverPage_M06.docx",
+        out_dir / "SDS" / "02 20261229_AGENSI_SISTEM_K_A_SDS_M06_SF_DFD_ERD_v1.0.docx",
+        out_dir / "SDS" / "03 20261229_AGENSI_SISTEM_K_A_SDS_M06_UI_Pemetaan_v1.0.docx",
+        out_dir / "SDS" / "04 20261229_AGENSI_SISTEM_K_A_SDS_M06_Senario_v1.0.docx",
+    ]
+    expected_drawio = [
+        out_dir / "BRS" / "M06 - Pengurusan Tempahan Bilik V1.0 20261229.drawio",
+        out_dir / "SDS" / "20261229_DFD_M06_v1.0.drawio",
+    ]
+
+    assert len(summary["docx_files"]) == 5
+    assert len(summary["drawio_files"]) == 2
+    for p in expected_docx:
+        assert p.is_file(), f"Missing expected DOCX: {p}"
+        qa = lint_docx(p)
+        assert qa["passed"], f"{p.name}: {qa['violations']}"
+
+    for p, scope in zip(expected_drawio, ("brs", "sds")):
+        assert p.is_file(), f"Missing expected DRAWIO: {p}"
+        qa = lint_drawio(p, mod_json, scope=scope)
+        assert qa["passed"], f"{p.name} ({scope}): {qa['violations']}"

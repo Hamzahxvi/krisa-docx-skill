@@ -26,15 +26,15 @@ Always read `references/krisa-conventions.md` first for ID prefixes, ERD prefix 
 
 ## Primary 1-Command Workflow (Recommended)
 
-After drafting your module JSON (`workspace/<module>.json`) in Step 2, run the single-command pipeline runner — it executes validation, DBP Bahasa Melayu linting, `.drawio` generation + geometric QA, optional PNG export, `.docx` compilation, and `.docx` QA in one step:
+**Deliverable Separation Rule:** NEVER combine BRS, SDS, and SRS into a single `.docx` file. Always default to `--doc-type package` (or separate `brs` / `sds` runs) so BRS and SDS (split into `01`–`04`) are emitted into their own `BRS/` and `SDS/` folders with scoped BRS and SDS `.drawio` files. Any future SRS deliverable must also be placed in its own standalone `SRS/` folder.
+
+After drafting your module JSON (`workspace/<module>.json`), run the single-command package runner:
 
 ```bash
-python scripts/run_krisa.py workspace/<module>.json \
-  --doc-type full \
-  --out-dir workspace/out
+python scripts/run_krisa.py workspace/<module>.json --out-dir workspace/out
 ```
 
-Pass `--template <path/to/agency_master.docx>` for a custom agency template, and choose `--doc-type` from `brs`, `sds_sf_dfd_erd`, `sds_ui`, `sds_senario`, or `full`.
+Optional flags: `--doc-type package|brs|sds|cover_page|sds_sf_dfd_erd|sds_ui|sds_senario`, `--sds-prefix <PREFIX>`, `--brs-prefix <PREFIX>`, `--jilid <N>`, `--date YYYY-MM-DD`, `--version <VER>`, and `--template <path/to/agency_master.docx>`. Legacy `--doc-type full` is deprecated and opt-in only.
 
 ## Step-by-Step Pipeline (Manual / Granular Mode)
 

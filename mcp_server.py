@@ -58,9 +58,9 @@ def validate_json(
 
 
 @mcp.tool()
-def generate_drawio(input_json: str, output_drawio: str) -> dict[str, Any]:
-    """Generate deterministic multi-page KRISA .drawio XML (Hierarki SF, DFD Aras 0/1, Use Case)."""
-    return generate_drawio_from_json(Path(input_json), Path(output_drawio))
+def generate_drawio(input_json: str, output_drawio: str, scope: str = "all") -> dict[str, Any]:
+    """Generate deterministic multi-page KRISA .drawio XML (scope: brs, sds, or all)."""
+    return generate_drawio_from_json(Path(input_json), Path(output_drawio), scope=scope)
 
 
 @mcp.tool()
@@ -82,11 +82,14 @@ def export_drawio(
 
 
 @mcp.tool()
-def qa_drawio(drawio_path: str, source_json_path: str | None = None) -> dict[str, Any]:
-    """Run hard QA gates on a KRISA .drawio file (shadow=0, ID traceability, repeat markers, edges)."""
+def qa_drawio(
+    drawio_path: str, source_json_path: str | None = None, scope: str = "all"
+) -> dict[str, Any]:
+    """Run hard structural & geometric QA gates on a KRISA .drawio file (scope: brs, sds, or all)."""
     return lint_drawio(
         Path(drawio_path),
         Path(source_json_path) if source_json_path else None,
+        scope=scope,
     )
 
 

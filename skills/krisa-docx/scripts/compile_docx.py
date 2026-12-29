@@ -59,9 +59,10 @@ PROTOTYPE_KEYS = (
     "brs_senarai_pengguna",
 )
 
-DOC_TYPES = ("brs", "sds_sf_dfd_erd", "sds_ui", "sds_senario", "full")
+DOC_TYPES = ("cover_page", "brs", "sds_sf_dfd_erd", "sds_ui", "sds_senario", "full")
 
 DOC_TYPE_TITLES = {
+    "cover_page": "SPESIFIKASI REKA BENTUK SISTEM (SDS)",
     "brs": "SPESIFIKASI KEPERLUAN BISNES (BRS)",
     "sds_sf_dfd_erd": "SPESIFIKASI REKA BENTUK SISTEM (SDS) — FUNGSI SISTEM, DFD & SKEMA LOGIKAL",
     "sds_ui": "SPESIFIKASI REKA BENTUK SISTEM (SDS) — ANTARA MUKA PENGGUNA & PEMETAAN DATA",
@@ -1693,6 +1694,63 @@ def compile_krisa_docx(
     prototypes = _load_prototypes(prototypes_docx)
     template_sectpr = body.find(_w("sectPr"))
 
+    meta = data.get("module_meta") if isinstance(data.get("module_meta"), dict) else {}
+    mod_id = meta.get("module_id", "M01")
+    mod_name = meta.get("module_name", "Sistem Aplikasi")
+
+    # Standalone Cover Page mode (A4 Portrait, Arial black typography, no TOC/body sections)
+    if doc_type == "cover_page":
+        version = meta.get("version", "1.0")
+        tarikh = meta.get("tarikh_dokumen", "2026-01-01")
+        author = meta.get("disediakan_oleh", "Pasukan Analis Sistem")
+        _insert_before_sectpr(
+            body, _make_paragraph(DOC_TYPE_TITLES["cover_page"], style_map["heading_1_center"])
+        )
+        _insert_before_sectpr(
+            body,
+            _make_paragraph(
+                f"{mod_id}: {mod_name}".upper(),
+                style_map["heading_1_center"],
+            ),
+        )
+        _insert_before_sectpr(
+            body,
+            _make_paragraph(
+                f"Versi {version} | Tarikh: {tarikh}",
+                style_map["body_text"],
+                align="center",
+            ),
+        )
+        _insert_before_sectpr(
+            body,
+            _make_paragraph(
+                f"Disediakan oleh: {author}",
+                style_map["body_text"],
+                align="center",
+            ),
+        )
+        new_cover_sectpr = _build_sectpr_xml(
+            landscape=False,
+            pg_num_fmt="lowerRoman",
+            pg_num_start=1,
+            template_sectpr=template_sectpr,
+        )
+        if template_sectpr is not None:
+            body.replace(template_sectpr, new_cover_sectpr)
+        else:
+            body.append(new_cover_sectpr)
+        output_docx.parent.mkdir(parents=True, exist_ok=True)
+        doc.save(str(output_docx))
+        return {
+            "output_docx": str(output_docx),
+            "doc_type": doc_type,
+            "compiled_sections": ["cover_page"],
+            "tables_emitted": 0,
+            "figures_emitted": 0,
+            "stripped_instruction_paragraphs": stripped_count,
+            "canonical_ids_count": len(_build_canonical_registry(data)),
+        }
+
     include_rajah = _will_emit_figures(data, doc_type, input_json.parent, manifest)
     _append_front_matter(
         body,
@@ -1892,8 +1950,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--doc-type",
         choices=DOC_TYPES,
-        default="full",
-        help="KRISA deliverable mode (brs, sds_sf_dfd_erd, sds_ui, sds_senario, full).",
+        default="sds_sf_dfd_erd",
+        help="KRISA deliverable mode (cover_page, brs, sds_sf_dfd_erd, sds_ui, sds_senario, full [deprecated]).",
     )
     parser.add_argument(
         "--diagram-manifest",

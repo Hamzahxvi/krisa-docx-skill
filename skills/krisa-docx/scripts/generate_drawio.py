@@ -1058,8 +1058,15 @@ def _build_usecase_page(section: dict[str, Any], meta: dict[str, Any]) -> etree.
     return cb.diagram
 
 
-def generate_drawio_from_json(input_json: Path, output_drawio: Path) -> dict[str, Any]:
-    """Generate a collision-free multi-page KRISA .drawio file (BRS + SDS) from validated JSON."""
+def generate_drawio_from_json(
+    input_json: Path,
+    output_drawio: Path,
+    *,
+    scope: str = "all",
+) -> dict[str, Any]:
+    """Generate a collision-free multi-page KRISA .drawio file scoped to brs, sds, or all."""
+    if scope not in ("brs", "sds", "all"):
+        raise ValueError(f"Invalid scope '{scope}'. Choose from ('brs', 'sds', 'all').")
     input_json = Path(input_json)
     output_drawio = Path(output_drawio)
     data = json.loads(input_json.read_text(encoding="utf-8"))
@@ -1068,7 +1075,7 @@ def generate_drawio_from_json(input_json: Path, output_drawio: Path) -> dict[str
     mxfile = etree.Element("mxfile", host="krisa-docx-skill", type="device")
     pages: list[dict[str, str]] = []
 
-    if "brs_activity" in data:
+    if scope in ("brs", "all") and "brs_activity" in data:
         bf_diag = _build_bf_hierarchy_page(data["brs_activity"])
         mxfile.append(bf_diag)
         pages.append({"id": bf_diag.get("id", ""), "name": bf_diag.get("name", ""), "kind": "bf_hierarchy"})
@@ -1076,21 +1083,22 @@ def generate_drawio_from_json(input_json: Path, output_drawio: Path) -> dict[str
             mxfile.append(pfd_diag)
             pages.append({"id": pfd_diag.get("id", ""), "name": pfd_diag.get("name", ""), "kind": "pfd_swimlane"})
 
-    if "sds_actor_mapping" in data:
-        diag = _build_sf_hierarchy_page(data["sds_actor_mapping"])
-        mxfile.append(diag)
-        pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "sf_hierarchy"})
-
-    if "sds_dfd" in data:
-        for dfd_diag in data["sds_dfd"].get("diagrams", []):
-            diag = _build_dfd_page(dfd_diag)
+    if scope in ("sds", "all"):
+        if "sds_actor_mapping" in data:
+            diag = _build_sf_hierarchy_page(data["sds_actor_mapping"])
             mxfile.append(diag)
-            pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "dfd"})
+            pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "sf_hierarchy"})
 
-    if "sds_usecase" in data:
-        diag = _build_usecase_page(data["sds_usecase"], meta)
-        mxfile.append(diag)
-        pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "usecase"})
+        if "sds_dfd" in data:
+            for dfd_diag in data["sds_dfd"].get("diagrams", []):
+                diag = _build_dfd_page(dfd_diag)
+                mxfile.append(diag)
+                pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "dfd"})
+
+        if "sds_usecase" in data:
+            diag = _build_usecase_page(data["sds_usecase"], meta)
+            mxfile.append(diag)
+            pages.append({"id": diag.get("id", ""), "name": diag.get("name", ""), "kind": "usecase"})
 
     output_drawio.parent.mkdir(parents=True, exist_ok=True)
     xml_bytes = etree.tostring(mxfile, xml_declaration=True, encoding="UTF-8", pretty_print=True)
@@ -1098,6 +1106,7 @@ def generate_drawio_from_json(input_json: Path, output_drawio: Path) -> dict[str
 
     return {
         "output_drawio": str(output_drawio),
+        "scope": scope,
         "page_count": len(pages),
         "pages": pages,
     }
@@ -1109,10 +1118,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--input", required=True, help="Path to validated KRISA module JSON.")
     parser.add_argument("--output", required=True, help="Path to output .drawio file.")
+    parser.add_argument(
+        "--scope",
+        choices=("brs", "sds", "all"),
+        default="all",
+        help="Diagram scope: 'brs' (BF/PFD), 'sds' (SF/DFD/UC), or 'all' (default).",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON summary.")
     args = parser.parse_args(argv)
 
-    summary = generate_drawio_from_json(Path(args.input), Path(args.output))
+    summary = generate_drawio_from_json(Path(args.input), Path(args.output), scope=args.scope)
     if args.json:
         print(json.dumps(summary, indent=2, ensure_ascii=False))
     else:
