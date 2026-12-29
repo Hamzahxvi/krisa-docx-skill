@@ -738,4 +738,91 @@ def test_v120_srs_mode_outputs_separate_deliverable_and_qa_gates(
         assert expected_heading in doc_text, f"Missing SRS heading/entity: {expected_heading}"
 
 
+def test_v121_srs_sf_spine_no_sds_leak_no_dup_erd_and_enriched_usecases(tmp_path: Path) -> None:
+    """v1.2.1 regression: SF-* spine elbows, SRS revision wording, non-duplicated ERD, enriched UC fields."""
+    # 1. Verify sub-module SF-* connectors have explicit spine/elbow routing and 0 QA violations
+    srs_drawio = tmp_path / "srs_v121.drawio"
+    generate_drawio_from_json(SAMPLE_MODULE, srs_drawio, scope="srs")
+    qa_d = lint_drawio(srs_drawio, SAMPLE_MODULE, scope="srs")
+    assert qa_d["passed"], qa_d["violations"]
+
+    root = etree.parse(str(srs_drawio)).getroot()
+    sub_diag = root.xpath(".//diagram[@id='SF-TB-01']")[0]
+    spine_edges = [
+        e for e in sub_diag.xpath(".//mxCell[@edge='1']")
+        if "krisaSpineEdge=1" in (e.get("style") or "")
+    ]
+    assert len(spine_edges) == 2
+    for se in spine_edges:
+        pts = se.xpath(".//Array[@as='points']/mxPoint")
+        assert len(pts) == 1, f"Expected 1 explicit elbow mxPoint on SF spine edge, got {len(pts)}"
+
+    # 2. Compile SRS with ERD PNG + enriched srs_module.use_cases -> check no SDS leak, no dup ERD, enriched UC
+    assets = build_all_samples(tmp_path / "sample")
+    erd_png = tmp_path / "ERD_MODULE.png"
+    _make_synthetic_png(erd_png, 800, 400)
+    manifest_path = tmp_path / "srs_manifest.json"
+    manifest_path.write_text(
+        json.dumps({"ERD_MODULE": {"path": str(erd_png), "export_scale": 2}}),
+        encoding="utf-8",
+    )
+
+    data = json.loads(SAMPLE_MODULE.read_text(encoding="utf-8"))
+    data["srs_module"] = {
+        "tujuan_modul": {
+            "pengenalan": "Modul ini menguruskan permohonan dan kelulusan tempahan bilik.",
+            "submodul": [
+                {"sf_id": "SF-TB-01", "nama": "Submodul Permohonan Tempahan", "keterangan": "Urus permohonan."},
+                {"sf_id": "SF-TB-02", "nama": "Submodul Kelulusan Tempahan", "keterangan": "Urus kelulusan."},
+            ],
+        },
+        "use_cases": [
+            {
+                "rujukan": "UC-TB-01",
+                "fungsi": "Mohon Tempahan Bilik Mesyuarat",
+                "description": "Pemohon menghantar permohonan tempahan bilik baharu.",
+                "preconditions": "Pemohon telah log masuk ke sistem.",
+                "inputs": ["Bilik Mesyuarat", "Tarikh Tempahan", "Masa Mula", "Masa Tamat"],
+                "main_flow": "Pemohon memilih slot tersedia dan menekan butang Hantar.",
+                "alternative_flows": "Sistem memaparkan ralat sekiranya slot bertindih.",
+                "postconditions": "Rekod tempahan disimpan dengan status MENUNGGU.",
+            }
+        ],
+    }
+    enriched_json = tmp_path / "enriched_srs.json"
+    enriched_json.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    val = validate_json_file(enriched_json, allow_missing_images=True)
+    assert val["valid"], val["errors"]
+
+    srs_docx = tmp_path / "srs_v121.docx"
+    summary = compile_krisa_docx(
+        input_json=enriched_json,
+        master_docx=assets["master"],
+        prototypes_docx=assets["prototypes"],
+        style_map_json=assets["style_map"],
+        output_docx=srs_docx,
+        doc_type="srs",
+        diagram_manifest_json=manifest_path,
+    )
+    assert summary["figures_emitted"] == 1, "ERD_MODULE must not be duplicated back-to-back in SRS"
+
+    qa_w = lint_docx(srs_docx)
+    assert qa_w["passed"], qa_w["violations"]
+
+    with zipfile.ZipFile(srs_docx, "r") as zf:
+        doc_xml = etree.fromstring(zf.read("word/document.xml"))
+        doc_text = etree.tostring(doc_xml, method="text", encoding="unicode")
+        wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        extents = doc_xml.findall(f".//{{{wp_ns}}}extent")
+        assert len(extents) == 1, f"Expected 1 embedded ERD image (no duplicate), got {len(extents)}"
+
+    assert "Spesifikasi Reka Bentuk Sistem" not in doc_text, "SDS wording leaked into SRS revision table"
+    assert "Spesifikasi Keperluan Sistem" in doc_text
+    assert "Pra Syarat:" in doc_text
+    assert "Aliran Utama:" in doc_text
+    assert "Pasca Syarat:" in doc_text
+
+
+
 

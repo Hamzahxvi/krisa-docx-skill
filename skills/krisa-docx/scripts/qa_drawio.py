@@ -458,7 +458,9 @@ def _check_page_geometry(
 
         src_anc = _ancestors(src)
         tgt_anc = _ancestors(tgt)
-        is_tree_trunk = est.get("endArrow") == "none" and est.get("edgeStyle") == "orthogonalEdgeStyle"
+        is_tree_trunk = est.get("endArrow") == "none" and (
+            est.get("edgeStyle") == "orthogonalEdgeStyle" or est.get("krisaSpineEdge") == "1"
+        )
 
         # 3. EDGE_NODE_COLLISION against third-party leaf nodes
         longest_seg: tuple[tuple[float, float], tuple[float, float]] = (poly[0], poly[-1])
@@ -493,6 +495,38 @@ def _check_page_geometry(
                             "location": f"diagram[{p_idx}] ({diag_id}) edge '{eid}' -> node '{nid}'",
                             "detail": (
                                 f"Edge '{eid}' segment {a}->{b} intersects third-party node '{nid}' {abs_box[nid]}."
+                            ),
+                        }
+                    )
+
+        # Verify sub-module SF-* spine edges stay on a clean monotonic spine without self-looping jogs
+        if est.get("krisaSpineEdge") == "1":
+            if len(poly) != 3:
+                violations.append(
+                    {
+                        "gate": "SF_SPINE_ROUTING",
+                        "location": f"diagram[{p_idx}] ({diag_id}) edge '{eid}'",
+                        "detail": (
+                            f"SF spine edge '{eid}' must have exactly 1 explicit elbow waypoint "
+                            f"(3 polyline vertices; got {len(poly)})."
+                        ),
+                    }
+                )
+            else:
+                p0, p1, p2 = poly
+                if not (
+                    abs(p0[0] - p1[0]) < 1.5
+                    and p1[1] > p0[1]
+                    and abs(p1[1] - p2[1]) < 1.5
+                    and p2[0] > p1[0]
+                ):
+                    violations.append(
+                        {
+                            "gate": "SF_SPINE_ROUTING",
+                            "location": f"diagram[{p_idx}] ({diag_id}) edge '{eid}'",
+                            "detail": (
+                                f"SF spine edge '{eid}' polyline {poly} is not a clean monotonic "
+                                f"vertical-down then horizontal-right elbow."
                             ),
                         }
                     )

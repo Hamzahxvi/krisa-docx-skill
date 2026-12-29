@@ -266,9 +266,10 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
         "endArrow=none;strokeColor=#000000;strokeWidth=1;"
     )
     side_tree_edge = (
-        "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
-        "exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
-        "endArrow=none;strokeColor=#000000;strokeWidth=1;"
+        "edgeStyle=none;rounded=0;html=1;"
+        "exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;"
+        "entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
+        "endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;"
     )
 
     start_x = pad
@@ -299,6 +300,7 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
         cb.add_edge(root_cid, l2_cid, style=l1_l2_edge, parent=frame_id)
 
         cy = l2_y + max_l2_h + 24
+        spine_x = gx + 20
         for act in grp["children"]:
             ah = _dynamic_box_height(f"{act['rujukan_aktiviti']}\n{act['nama_aktiviti']}", bw, 50, font_size=9)
             l3_cid = cb.add_vertex(
@@ -310,7 +312,13 @@ def _build_bf_hierarchy_page(brs_section: dict[str, Any]) -> etree._Element:
                 ah,
                 parent=frame_id,
             )
-            cb.add_edge(l2_cid, l3_cid, style=side_tree_edge, parent=frame_id)
+            cb.add_edge(
+                l2_cid,
+                l3_cid,
+                style=side_tree_edge,
+                parent=frame_id,
+                points=[(spine_x, cy + ah // 2)],
+            )
             cy += ah + v_gap
 
     return cb.diagram
@@ -552,9 +560,10 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
         "endArrow=none;strokeColor=#000000;strokeWidth=1;"
     )
     side_tree_edge = (
-        "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
-        "exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
-        "endArrow=none;strokeColor=#000000;strokeWidth=1;"
+        "edgeStyle=none;rounded=0;html=1;"
+        "exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;"
+        "entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
+        "endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;"
     )
 
     start_x = pad
@@ -585,6 +594,7 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
         cb.add_edge(root_cid, grp_cid, style=l1_l2_edge, parent=frame_id)
 
         ly = l2_y + max_l2_h + 24
+        spine_x = gx + 20
         for row in grp["rows"]:
             rh = _dynamic_box_height(f"{row['sf_id']}\n{row['nama_transaksi']}", bw, 70, font_size=11)
             leaf_cid = cb.add_vertex(
@@ -596,7 +606,13 @@ def _build_sf_hierarchy_page(section: dict[str, Any]) -> etree._Element:
                 rh,
                 parent=frame_id,
             )
-            cb.add_edge(grp_cid, leaf_cid, style=side_tree_edge, parent=frame_id)
+            cb.add_edge(
+                grp_cid,
+                leaf_cid,
+                style=side_tree_edge,
+                parent=frame_id,
+                points=[(spine_x, ly + rh // 2)],
+            )
             ly += rh + v_gap
 
     return cb.diagram
@@ -1127,9 +1143,9 @@ def _build_usecase_page(section: dict[str, Any], meta: dict[str, Any]) -> etree.
 
 
 def _build_sf_submodule_page(grp: dict[str, Any]) -> etree._Element:
-    """Per-submodule SF-* hierarchy page (used in SRS Section 2)."""
+    """Per-submodule SF-* hierarchy page (used in SRS Section 2) with clean explicit spine/elbow connectors."""
     bw = 140
-    side_offset = 44
+    side_offset = 54
     v_gap = 22
     pad = 24
 
@@ -1162,9 +1178,10 @@ def _build_sf_submodule_page(grp: dict[str, Any]) -> etree._Element:
         "fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;"
     )
     side_tree_edge = (
-        "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
-        "exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
-        "endArrow=none;strokeColor=#000000;strokeWidth=1;"
+        "edgeStyle=none;rounded=0;html=1;"
+        "exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;"
+        "entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
+        "endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;"
     )
 
     grp_cid = cb.add_vertex(
@@ -1177,6 +1194,7 @@ def _build_sf_submodule_page(grp: dict[str, Any]) -> etree._Element:
         parent=frame_id,
     )
     ly = pad + top_h + 24
+    spine_x = pad + 20
     for row in rows:
         rh = _dynamic_box_height(f"{row['sf_id']}\n{row['nama_transaksi']}", bw, 70, font_size=11)
         leaf_cid = cb.add_vertex(
@@ -1188,7 +1206,13 @@ def _build_sf_submodule_page(grp: dict[str, Any]) -> etree._Element:
             rh,
             parent=frame_id,
         )
-        cb.add_edge(grp_cid, leaf_cid, style=side_tree_edge, parent=frame_id)
+        cb.add_edge(
+            grp_cid,
+            leaf_cid,
+            style=side_tree_edge,
+            parent=frame_id,
+            points=[(spine_x, ly + rh // 2)],
+        )
         ly += rh + v_gap
     return cb.diagram
 

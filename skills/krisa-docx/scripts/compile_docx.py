@@ -830,15 +830,39 @@ def _append_front_matter(
             _insert_before_sectpr(body, tbl)
     else:
         _insert_before_sectpr(body, _fm_h("REKOD PENGEMASKINIAN DOKUMEN"))
-        rp_rows = fm.get("rekod_pengemaskinian") or [
-            {
-                "versi": version,
-                "tarikh": tarikh,
-                "dikemas_kini_oleh": author,
-                "ringkasan_pindaan": f"Terbitan awal SDS bagi {module_name}.",
-                "senarai_edaran": edaran,
-            }
-        ]
+        if doc_type == "srs":
+            raw_rp = fm.get("rekod_pengemaskinian_srs") or fm.get("rekod_pengemaskinian") or [
+                {
+                    "versi": version,
+                    "tarikh": tarikh,
+                    "dikemas_kini_oleh": author,
+                    "ringkasan_pindaan": (
+                        f"Penyediaan dokumen awal Spesifikasi Keperluan Sistem bagi Modul {module_name}."
+                    ),
+                    "senarai_edaran": edaran,
+                }
+            ]
+            rp_rows = []
+            for r in raw_rp:
+                summary_txt = str(r.get("ringkasan_pindaan", ""))
+                summary_txt = re.sub(
+                    r"Spesifikasi Reka Bentuk Sistem",
+                    "Spesifikasi Keperluan Sistem",
+                    summary_txt,
+                    flags=re.IGNORECASE,
+                )
+                summary_txt = re.sub(r"\bSDS\b", "SRS", summary_txt)
+                rp_rows.append({**r, "ringkasan_pindaan": summary_txt})
+        else:
+            rp_rows = fm.get("rekod_pengemaskinian") or [
+                {
+                    "versi": version,
+                    "tarikh": tarikh,
+                    "dikemas_kini_oleh": author,
+                    "ringkasan_pindaan": f"Terbitan awal SDS bagi {module_name}.",
+                    "senarai_edaran": edaran,
+                }
+            ]
         if "rekod_pengemaskinian" in prototypes:
             tbl = _clone_simple_table(
                 prototypes["rekod_pengemaskinian"],
@@ -2000,7 +2024,21 @@ def _compile_srs_document(
         )
 
     _insert_before_sectpr(body, _make_paragraph("4.3 Keterangan Use Case", style_map["heading_2"]))
-    if uc_sec.get("use_cases") and "srs_keterangan_usecase" in prototypes:
+    srs_uc_overrides: dict[str, dict[str, Any]] = {
+        u["rujukan"]: u
+        for u in (srs_mod.get("use_cases") or [])
+        if isinstance(u, dict) and u.get("rujukan")
+    }
+    uc_list = list(uc_sec.get("use_cases") or [])
+    if not uc_list and srs_mod.get("use_cases"):
+        uc_list = list(srs_mod["use_cases"])
+
+    def _fmt_uc_field(val: Any) -> str:
+        if isinstance(val, list):
+            return "; ".join(str(x).strip() for x in val if str(x).strip())
+        return str(val or "").strip()
+
+    if uc_list and "srs_keterangan_usecase" in prototypes:
         tbl_counter[0] += 1
         _insert_before_sectpr(
             body,
@@ -2013,11 +2051,25 @@ def _compile_srs_document(
         tpl = copy.deepcopy(rows[1])
         for r in rows[1:]:
             kuc_tbl.remove(r)
-        for idx, uc in enumerate(uc_sec["use_cases"], start=1):
+        for idx, uc in enumerate(uc_list, start=1):
+            merged = {**uc, **srs_uc_overrides.get(uc.get("rujukan", ""), {})}
+            base_desc = (merged.get("description") or merged.get("keterangan") or "").strip()
+            parts: list[str] = [base_desc] if base_desc else []
+            for lbl, key in (
+                ("Pra Syarat", "preconditions"),
+                ("Input", "inputs"),
+                ("Aliran Utama", "main_flow"),
+                ("Aliran Alternatif", "alternative_flows"),
+                ("Pasca Syarat", "postconditions"),
+            ):
+                fval = _fmt_uc_field(merged.get(key))
+                if fval:
+                    parts.append(f"{lbl}: {fval}")
+            full_desc = "\n".join(parts) if parts else "-"
             row = copy.deepcopy(tpl)
             _set_row_values(
                 row,
-                [str(idx), uc["rujukan"], uc["fungsi"], uc["keterangan"]],
+                [str(idx), merged["rujukan"], merged["fungsi"], full_desc],
                 style_map["table_text"],
             )
             kuc_tbl.append(row)
@@ -2044,7 +2096,9 @@ def _compile_srs_document(
     )
     erd_m, erd_scale = _resolve_manifest_entry(manifest, "ERD_MODULE")
     erd_img = srs_mod.get("erd_diagram_path") or erd_sec.get("diagram_path") or erd_m
+    erd_fig_num: int | None = None
     if erd_img:
+        before_fig = fig_counter[0]
         _append_optional_image(
             doc,
             body,
@@ -2056,6 +2110,8 @@ def _compile_srs_document(
             landscape=True,
             export_scale=erd_scale,
         )
+        if fig_counter[0] > before_fig:
+            erd_fig_num = fig_counter[0]
 
     _insert_before_sectpr(
         body, _make_paragraph("5.3 Kamus Data (Definisi Entiti)", style_map["heading_2"])
@@ -2099,24 +2155,51 @@ def _compile_srs_document(
             _insert_before_sectpr(body, tbl)
     compiled.append("srs_pemodelan_maklumat")
 
-    # 6. LAMPIRAN (Lampiran 1: ERD Modul with v1.1.2 3-constraint size cap)
+    # 6. LAMPIRAN (Lampiran 1: ERD Modul — embed only if distinct high-detail ERD asset exists; avoid duplicate)
     fm_h_style = style_map.get("front_matter_heading", style_map["heading_1_center"])
     _insert_before_sectpr(body, _make_paragraph("LAMPIRAN", fm_h_style))
     _insert_before_sectpr(
         body,
         _make_paragraph(f"Lampiran 1: ERD Modul {mod_id}: {mod_name}", style_map["heading_2"]),
     )
-    if erd_img:
+    lampiran_erd_raw = srs_mod.get("lampiran_erd_diagram_path")
+    distinct_lampiran_erd: str | None = None
+    if lampiran_erd_raw:
+        cand = Path(lampiran_erd_raw)
+        cand = cand if cand.is_file() else (base_dir / cand)
+        if cand.is_file():
+            same_as_52 = False
+            if erd_img:
+                base_erd = Path(erd_img)
+                base_erd = base_erd if base_erd.is_file() else (base_dir / base_erd)
+                if base_erd.is_file() and (
+                    cand.resolve() == base_erd.resolve()
+                    or cand.read_bytes() == base_erd.read_bytes()
+                ):
+                    same_as_52 = True
+            if not same_as_52:
+                distinct_lampiran_erd = str(cand)
+
+    if distinct_lampiran_erd:
         _append_optional_image(
             doc,
             body,
-            erd_img,
+            distinct_lampiran_erd,
             srs_mod.get("lampiran_erd_caption") or f"Lampiran 1: ERD Modul {mod_id} {mod_name}",
             base_dir,
             style_map,
             fig_counter,
             landscape=True,
             export_scale=erd_scale,
+        )
+    elif erd_fig_num is not None:
+        _insert_before_sectpr(
+            body,
+            _make_paragraph(
+                f"Rujuk Rajah {erd_fig_num} pada Bahagian 5.2 (Gambar Rajah Hubungan Entiti (ERD)) "
+                f"bagi paparan lengkap ERD Modul {mod_id}: {mod_name}.",
+                style_map["body_text"],
+            ),
         )
     else:
         _insert_before_sectpr(

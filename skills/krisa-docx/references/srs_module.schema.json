@@ -62,8 +62,59 @@
     "erd_diagram_path": {
       "type": "string"
     },
+    "lampiran_erd_diagram_path": {
+      "type": "string"
+    },
     "lampiran_erd_caption": {
       "type": "string"
+    },
+    "use_cases": {
+      "type": "array",
+      "description": "Optional SRS use case descriptions enriching or overriding sds_usecase entries.",
+      "items": {
+        "type": "object",
+        "required": ["rujukan", "fungsi"],
+        "additionalProperties": false,
+        "properties": {
+          "rujukan": {
+            "type": "string",
+            "pattern": "^UC-[A-Z0-9]+(?:-[A-Z0-9]+)*$"
+          },
+          "fungsi": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "keterangan": { "type": "string" },
+          "preconditions": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          },
+          "inputs": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          },
+          "main_flow": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          },
+          "alternative_flows": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          },
+          "postconditions": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          }
+        }
+      }
     }
   },
   "$defs": {
