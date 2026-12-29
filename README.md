@@ -138,4 +138,4 @@ All sample files in this repository use 100% synthetic, non-confidential data fo
 
 ## License
 
-MIT License — Copyright (c) 2026 Hamzahxvi. See [LICENSE](LICENSE).
+All Rights Reserved — Copyright (c) 2026 Hamzahxvi. Use, copying, modification, or distribution requires explicit prior written approval from the copyright holder. See [LICENSE](LICENSE).

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Deterministic OOXML Agent Skill for Malaysian public-sector KRISA documentation (BRS, SRS, SDS)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "Proprietary - All Rights Reserved (Prior Written Approval Required)" }
 dependencies = [
     "python-docx>=1.1.0",
     "lxml>=5.0.0",
