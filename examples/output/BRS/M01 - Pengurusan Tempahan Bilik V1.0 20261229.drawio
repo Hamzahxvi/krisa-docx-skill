@@ -1,0 +1,93 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="krisa-docx-skill" type="device">
+  <diagram id="BF-TB-01" name="Hierarki Fungsi Bisnes BF-TB-01">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="248" pageHeight="438" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v_2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="16" y="16" width="216" height="406" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_3" value="&lt;b&gt;BF-TB-01&lt;/b&gt;&lt;br&gt;Pengurusan Tempahan Bilik Mesyuarat" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=9;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="24" y="24" width="120" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_4" value="&lt;b&gt;PFD-TB-01&lt;/b&gt;&lt;br&gt;Pengurusan Tempahan Bilik Mesyuarat" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=9;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="24" y="132" width="120" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_3" target="v_4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_6" value="&lt;b&gt;PFD-TB-01-01&lt;/b&gt;&lt;br&gt;Hantar Permohonan Tempahan Bilik" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=9;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="72" y="224" width="120" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_7" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_4" target="v_6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="258"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v_8" value="&lt;b&gt;PFD-TB-01-02&lt;/b&gt;&lt;br&gt;Lulus atau Tolak Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=9;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="72" y="314" width="120" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_9" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_4" target="v_8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="348"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="PFD-TB-01" name="PFD-TB-01 Pengurusan Tempahan Bilik Mesyuarat">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="771" pageHeight="296" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v_2" value="&lt;b&gt;PFD-TB-01&lt;/b&gt; Pengurusan Tempahan Bilik Mesyuarat" style="swimlane;html=1;childLayout=stackLayout;horizontal=1;startSize=20;collapsible=0;foldable=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="18" y="18" width="735" height="260" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_3" value="Pemohon" style="swimlane;html=1;startSize=52;horizontal=0;fontStyle=0;collapsible=0;foldable=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=10;" vertex="1" parent="v_2">
+          <mxGeometry x="0" y="20" width="735" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_4" value="Pegawai Penyelaras Bilik" style="swimlane;html=1;startSize=52;horizontal=0;fontStyle=0;collapsible=0;foldable=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=10;" vertex="1" parent="v_2">
+          <mxGeometry x="0" y="140" width="735" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_5" value="" style="ellipse;fillColor=#000000;strokeColor=#000000;html=1;" vertex="1" parent="v_3">
+          <mxGeometry x="76" y="48" width="25" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_6" value="&lt;b&gt;PFD-TB-01-01&lt;/b&gt;&lt;br&gt;Hantar Permohonan Tempahan Bilik" style="rounded=1;whiteSpace=wrap;html=1;fontSize=9;fontFamily=Helvetica;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="v_3">
+          <mxGeometry x="153" y="26" width="120" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_5" target="v_6">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_8" value="Hantar Notifikasi" style="shape=mxgraph.infographic.ribbonSimple;notch1=0;notch2=20;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontSize=9;fontFamily=Helvetica;html=1;whiteSpace=wrap;" vertex="1" parent="v_3">
+          <mxGeometry x="325" y="40" width="120" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_6" target="v_8">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_10" value="Terima Notifikasi" style="shape=mxgraph.infographic.ribbonSimple;notch1=14.8;notch2=0;flipH=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontSize=9;fontFamily=Helvetica;html=1;whiteSpace=wrap;" vertex="1" parent="v_4">
+          <mxGeometry x="325" y="40" width="120" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0;exitDx=50;exitDy=40;exitPerimeter=0;entryX=0;entryY=0;entryDx=70;entryDy=0;entryPerimeter=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_8" target="v_10">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_12" value="&lt;b&gt;PFD-TB-01-02&lt;/b&gt;&lt;br&gt;Lulus atau Tolak Tempahan" style="rounded=1;whiteSpace=wrap;html=1;fontSize=9;fontFamily=Helvetica;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="v_4">
+          <mxGeometry x="497" y="26" width="120" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0;exitY=0;exitDx=14.8;exitDy=20;exitPerimeter=0;entryX=0;entryY=0.5;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_10" target="v_12">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_14" value="" style="ellipse;html=1;shape=endState;fillColor=strokeColor;strokeColor=#000000;" vertex="1" parent="v_4">
+          <mxGeometry x="669" y="45" width="30" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_12" target="v_14">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

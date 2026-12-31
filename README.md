@@ -134,6 +134,18 @@ python scripts/run_krisa.py examples/sample_module.json --out-dir workspace/out
 
 ---
 
+## Example Output
+
+A complete, pre-generated synthetic deliverable package is tracked directly in [`examples/output/`](examples/output/) so you can inspect the exact Word formatting, page orientation breaks, and Draw.io diagrams immediately without running anything:
+
+- **[`examples/output/BRS/`](examples/output/BRS/)** — `AGENSI_SISTEM_BRS_JILID 1_v1.0_MODUL 1_261229.docx` + `M01 - Pengurusan Tempahan Bilik V1.0 20261229.drawio`
+- **[`examples/output/SRS/`](examples/output/SRS/)** — `AGENSI_SISTEM_SRS_M01_v1.0.docx` + `20261229_SRS_M01_v1.0.drawio`
+- **[`examples/output/SDS/`](examples/output/SDS/)** — `01` CoverPage, `02` SF/DFD/ERD, `03` UI Pemetaan, `04` Senario `.docx` + `20261229_DFD_M01_v1.0.drawio`
+
+All files in [`examples/output/`](examples/output/) are compiled directly from the 100% synthetic `M01: Pengurusan Tempahan Bilik` fixture ([`skills/krisa-docx/examples/sample_module.json`](skills/krisa-docx/examples/sample_module.json)) with zero real agency or client data.
+
+---
+
 ## Privacy & Sample Data Notice
 
 All sample files in this repository use 100% synthetic, non-confidential data for a fictional **`Sistem Tempahan Bilik`** module. No real ministry, agency, client, or project data is included anywhere in this repository.

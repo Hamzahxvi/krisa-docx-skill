@@ -1,5 +1,6 @@
-# Generated workspace outputs
+# Generated workspace outputs & temporary diagram previews
 workspace/
+examples/output/_previews/
 
 # Private agency / official JDN KRISA templates (never commit)
 skills/krisa-docx/assets/private/

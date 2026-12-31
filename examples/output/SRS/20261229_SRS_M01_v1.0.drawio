@@ -1,0 +1,201 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="krisa-docx-skill" type="device">
+  <diagram id="SF-TB" name="Hierarki Fungsi SF-TB">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="528" pageHeight="446" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v_2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="16" y="16" width="496" height="414" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_3" value="&lt;b&gt;SF-TB&lt;/b&gt;&lt;br&gt;Pengurusan Tempahan Bilik" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="150" y="24" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_4" value="&lt;b&gt;SF-TB-01&lt;/b&gt;&lt;br&gt;Submodul Permohonan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="24" y="134" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_3" target="v_4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_6" value="&lt;b&gt;SF-TB-01-01&lt;/b&gt;&lt;br&gt;Semak Ketersediaan Bilik" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="80" y="228" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_7" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_4" target="v_6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="263"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v_8" value="&lt;b&gt;SF-TB-01-02&lt;/b&gt;&lt;br&gt;Daftar Permohonan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="80" y="320" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_9" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_4" target="v_8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="355"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v_10" value="&lt;b&gt;SF-TB-02&lt;/b&gt;&lt;br&gt;Submodul Kelulusan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="276" y="134" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;" edge="1" parent="v_2" source="v_3" target="v_10">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_12" value="&lt;b&gt;SF-TB-02-01&lt;/b&gt;&lt;br&gt;Proses Kelulusan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="332" y="228" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_13" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_10" target="v_12">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="296" y="263"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="SF-TB-01" name="Hierarki Submodul SF-TB-01 Submodul Permohonan Tempahan">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="274" pageHeight="336" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v_2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="16" y="16" width="242" height="304" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_3" value="&lt;b&gt;SF-TB-01&lt;/b&gt;&lt;br&gt;Submodul Permohonan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="24" y="24" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_4" value="&lt;b&gt;SF-TB-01-01&lt;/b&gt;&lt;br&gt;Semak Ketersediaan Bilik" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="78" y="118" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_5" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_3" target="v_4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="153"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v_6" value="&lt;b&gt;SF-TB-01-02&lt;/b&gt;&lt;br&gt;Daftar Permohonan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="78" y="210" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_7" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_3" target="v_6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="245"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="SF-TB-02" name="Hierarki Submodul SF-TB-02 Submodul Kelulusan Tempahan">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="274" pageHeight="244" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v_2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="16" y="16" width="242" height="212" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_3" value="&lt;b&gt;SF-TB-02&lt;/b&gt;&lt;br&gt;Submodul Kelulusan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="24" y="24" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_4" value="&lt;b&gt;SF-TB-02-01&lt;/b&gt;&lt;br&gt;Proses Kelulusan Tempahan" style="rounded=1;shape=rectangle;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="78" y="118" width="140" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_5" value="" style="edgeStyle=none;rounded=0;html=1;exitX=0;exitY=1;exitDx=20;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#000000;strokeWidth=1;krisaSpineEdge=1;" edge="1" parent="v_2" source="v_3" target="v_4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="44" y="153"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="UC_DIAGRAM" name="UC-TB Pengurusan Tempahan Bilik">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="846" pageHeight="366" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v_2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="16" y="16" width="814" height="334" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_3" value="&lt;b&gt;UC-TB Pengurusan Tempahan Bilik&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=13;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="v_2">
+          <mxGeometry x="20" y="14" width="360" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_4" value="" style="swimlane;startSize=0;collapsible=0;foldable=0;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#000000;fontFamily=Helvetica;fontSize=12;fontStyle=1;html=1;" vertex="1" parent="v_2">
+          <mxGeometry x="180" y="56" width="340" height="254" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_5" value="&lt;b&gt;UC-TB-01&lt;/b&gt;&lt;br&gt;Mohon Tempahan Bilik Mesyuarat" style="shape=ellipse;strokeWidth=2;fontSize=12;fontFamily=Helvetica;fillColor=none;strokeColor=#000000;html=1;whiteSpace=wrap;" vertex="1" parent="v_4">
+          <mxGeometry x="65" y="34" width="210" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_6" value="Pemohon" style="shape=umlActor;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;fontFamily=Helvetica;fontSize=11;" vertex="1" parent="v_2">
+          <mxGeometry x="56" y="90" width="40" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_7" value="" style="rounded=0;html=1;endArrow=none;strokeColor=#000000;strokeWidth=2;krisaUcAssoc=1;" edge="1" parent="v_2" source="v_6" target="v_5">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_8" value="&amp;lt;&amp;lt;artifact&amp;gt;&amp;gt;&lt;br&gt;Slip Pengesahan Tempahan" style="shape=rectangle;strokeWidth=1.5;fillColor=#FFFFFF;strokeColor=#000000;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="610" y="95" width="180" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_9" value="" style="rounded=0;strokeWidth=1.5;endArrow=classic;endFill=1;strokeColor=#000000;html=1;" edge="1" parent="v_2" source="v_5" target="v_8">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_10" value="&lt;b&gt;UC-TB-02&lt;/b&gt;&lt;br&gt;Lulus Permohonan Tempahan Bilik" style="shape=ellipse;strokeWidth=2;fontSize=12;fontFamily=Helvetica;fillColor=none;strokeColor=#000000;html=1;whiteSpace=wrap;" vertex="1" parent="v_4">
+          <mxGeometry x="65" y="150" width="210" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_11" value="Pegawai Penyelaras Bilik" style="shape=umlActor;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;fontFamily=Helvetica;fontSize=11;" vertex="1" parent="v_2">
+          <mxGeometry x="56" y="206" width="40" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_12" value="" style="rounded=0;html=1;endArrow=none;strokeColor=#000000;strokeWidth=2;krisaUcAssoc=1;" edge="1" parent="v_2" source="v_11" target="v_10">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_13" value="&amp;lt;&amp;lt;artifact&amp;gt;&amp;gt;&lt;br&gt;Notifikasi Keputusan" style="shape=rectangle;strokeWidth=1.5;fillColor=#FFFFFF;strokeColor=#000000;fontFamily=Helvetica;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="v_2">
+          <mxGeometry x="610" y="211" width="180" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_14" value="" style="rounded=0;strokeWidth=1.5;endArrow=classic;endFill=1;strokeColor=#000000;html=1;" edge="1" parent="v_2" source="v_10" target="v_13">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_15" value="" style="dashed=1;strokeWidth=2;endArrow=classic;endFill=1;strokeColor=#000000;html=1;" edge="1" parent="v_4" source="v_5" target="v_10">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="elbl_16" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;labelBackgroundColor=default;whiteSpace=wrap;" vertex="1" connectable="0" parent="e_15">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="52"/>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="ERD_MODULE" name="ERD Modul M01: Pengurusan Tempahan Bilik">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="688" pageHeight="332" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v_2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="16" y="16" width="656" height="300" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_3" value="&lt;b&gt;ERD Modul M01: Pengurusan Tempahan Bilik&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Helvetica;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="v_2">
+          <mxGeometry x="28" y="24" width="600" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_4" value="tbl_bilik" style="shape=swimlane;startSize=28;collapsible=0;foldable=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;fontStyle=1;html=1;" vertex="1" parent="v_2">
+          <mxGeometry x="28" y="72" width="240" height="146" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_5" value="#* id : uuid&lt;br&gt;U* kod_bilik : varchar&lt;br&gt;* nama_bilik : varchar&lt;br&gt;* kapasiti : int&lt;br&gt;* status_aktif : boolean" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontFamily=Helvetica;fontSize=10;strokeColor=none;fillColor=none;" vertex="1" parent="v_4">
+          <mxGeometry x="10" y="38" width="220" height="98" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_6" value="tbl_tempahan" style="shape=swimlane;startSize=28;collapsible=0;foldable=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=11;fontStyle=1;html=1;" vertex="1" parent="v_2">
+          <mxGeometry x="388" y="72" width="240" height="200" as="geometry"/>
+        </mxCell>
+        <mxCell id="v_7" value="#* id : uuid&lt;br&gt;FK* id_bilik : uuid&lt;br&gt;* tajuk_mesyuarat : varchar&lt;br&gt;* tarikh_tempahan : date&lt;br&gt;* masa_mula : datetime&lt;br&gt;* masa_tamat : datetime&lt;br&gt;* status_tempahan : varchar&lt;br&gt;° catatan_pelulus : varchar" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontFamily=Helvetica;fontSize=10;strokeColor=none;fillColor=none;" vertex="1" parent="v_6">
+          <mxGeometry x="10" y="38" width="220" height="152" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_8" value="1..*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;endFill=0;startFill=0;strokeColor=#000000;strokeWidth=1;fontFamily=Helvetica;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="v_2" source="v_4" target="v_6">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
